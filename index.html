@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluación del Personal · FUNDAMETZ</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<style>
+:root{
+  --azul:#16324f; --azul2:#1f4e79; --acento:#2b7bb9; --fondo:#f3f5f8; --borde:#dfe4ea; --texto:#1d2733; --suave:#6b7785;
+  --ok:#1e8e5a; --okf:#e3f4ec; --mal:#c0392b; --malf:#fbe9e7; --aviso:#b7791f; --avisof:#fdf3dc; --blanco:#fff;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:var(--texto);font-size:14px}
+button,input,select,textarea{font:inherit}
+.hidden{display:none!important}
+/* Login */
+#login{min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,var(--azul),var(--azul2))}
+.login-card{background:#fff;border-radius:14px;padding:34px 30px;width:min(380px,92vw);box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.login-card h1{margin:0 0 4px;font-size:20px;color:var(--azul)}
+.login-card p{margin:0 0 22px;color:var(--suave);font-size:13px}
+/* Layout */
+header.top{background:var(--azul);color:#fff;display:flex;align-items:center;gap:16px;padding:0 18px;height:56px;position:sticky;top:0;z-index:20}
+header.top .marca{font-weight:700;letter-spacing:.3px;white-space:nowrap}
+header.top .marca small{display:block;font-weight:400;opacity:.7;font-size:11px}
+nav.menu{display:flex;gap:2px;flex:1;overflow-x:auto}
+nav.menu button{background:none;border:0;color:#cfe0f1;padding:8px 12px;border-radius:6px;cursor:pointer;white-space:nowrap}
+nav.menu button.act,nav.menu button:hover{background:rgba(255,255,255,.12);color:#fff}
+.usuario{font-size:12px;text-align:right;white-space:nowrap}
+.usuario b{display:block;font-size:13px}
+.usuario a{color:#9cc6ea;cursor:pointer;margin-left:8px}
+main{padding:20px;max-width:1300px;margin:0 auto}
+h2.tit{margin:0 0 14px;font-size:20px;color:var(--azul)}
+.card{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:16px;margin-bottom:16px}
+.fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.esp{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:14px 16px;cursor:default}
+.kpi .n{font-size:28px;font-weight:700;color:var(--azul)}
+.kpi .l{color:var(--suave);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+.kpi.clic{cursor:pointer}.kpi.clic:hover{border-color:var(--acento)}
+/* Forms */
+label.campo{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--suave);font-weight:600}
+input[type=text],input[type=password],input[type=date],input[type=number],input[type=email],select,textarea{
+  border:1px solid var(--borde);border-radius:7px;padding:8px 10px;background:#fff;color:var(--texto);min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid #bfdcf3;border-color:var(--acento)}
+textarea{width:100%;min-height:60px;resize:vertical}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.btn{border:1px solid var(--borde);background:#fff;color:var(--texto);padding:8px 14px;border-radius:7px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--acento)}
+.btn.pri{background:var(--acento);border-color:var(--acento);color:#fff}
+.btn.pri:hover{background:var(--azul2)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.mal{color:var(--mal);border-color:#efc2bc}
+.btn.sm{padding:4px 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.w100{width:100%}
+/* Tables */
+.tabla-wrap{overflow:auto;border:1px solid var(--borde);border-radius:10px;background:#fff}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t th{background:#f7f9fb;text-align:left;padding:9px 10px;border-bottom:1px solid var(--borde);color:var(--suave);font-size:11px;text-transform:uppercase;letter-spacing:.4px;position:sticky;top:0;white-space:nowrap}
+table.t td{padding:8px 10px;border-bottom:1px solid #eef1f4;vertical-align:middle}
+table.t tr.clic{cursor:pointer}
+table.t tr.clic:hover td{background:#f4f9fd}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+.chip.ok{background:var(--okf);color:var(--ok)}
+.chip.mal{background:var(--malf);color:var(--mal)}
+.chip.av{background:var(--avisof);color:var(--aviso)}
+.chip.gr{background:#eef1f4;color:var(--suave)}
+.chip.az{background:#e4f0fa;color:var(--azul2)}
+.aviso{background:var(--avisof);border:1px solid #f1dca5;color:#7a5410;border-radius:8px;padding:10px 14px;margin-bottom:14px}
+.info{background:#e9f3fb;border:1px solid #c7def1;color:#1f4e79;border-radius:8px;padding:10px 14px;margin-bottom:14px}
+.vacio{padding:30px;text-align:center;color:var(--suave)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--borde);margin-bottom:14px;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:9px 14px;cursor:pointer;color:var(--suave);border-bottom:2px solid transparent;font-weight:600}
+.tabs button.act{color:var(--azul);border-color:var(--acento)}
+.barra{height:8px;background:#eef1f4;border-radius:5px;overflow:hidden;min-width:80px}
+.barra i{display:block;height:100%;background:var(--acento)}
+/* Modal */
+#modal{position:fixed;inset:0;background:rgba(15,28,45,.55);display:flex;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:24px 10px}
+.modal-c{background:#fff;border-radius:12px;width:min(980px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3);position:relative}
+.modal-c.sm{width:min(560px,100%)}
+.modal-h{padding:16px 20px;border-bottom:1px solid var(--borde);display:flex;align-items:center;gap:10px}
+.modal-h h3{margin:0;font-size:17px;color:var(--azul);flex:1}
+.modal-b{padding:18px 20px}
+.modal-f{padding:12px 20px;border-top:1px solid var(--borde);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;background:#fafbfc;border-radius:0 0 12px 12px}
+.x{border:0;background:none;font-size:22px;cursor:pointer;color:var(--suave)}
+/* Evaluation editor */
+.ev-head{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 16px;background:#f7f9fb;border:1px solid var(--borde);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.ev-head div{font-size:13px}.ev-head span{display:block;font-size:11px;color:var(--suave);text-transform:uppercase;letter-spacing:.4px}
+.sec{border:1px solid var(--borde);border-radius:10px;margin-bottom:12px;overflow:hidden}
+.sec-h{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#f7f9fb;border-bottom:1px solid var(--borde)}
+.sec-h b{color:var(--azul)}
+.sec-h .esp{flex:1}
+.sec-h .pts{font-weight:700;font-variant-numeric:tabular-nums}
+.sec table{width:100%;border-collapse:collapse}
+.sec td{padding:7px 14px;border-bottom:1px solid #f0f2f5;font-size:13px}
+.sec tr:last-child td{border-bottom:0}
+.sec td.mx,.sec td.an{width:80px;text-align:center;color:var(--suave)}
+.sec td.pt{width:120px;text-align:center}
+.sec td.pt select{width:90px}
+.sec tr.na td{color:#aab3bd}
+.sec.bloq{opacity:.92}
+.sec.mia{border:2px solid var(--acento);box-shadow:0 6px 22px rgba(43,123,185,.16)}
+.sec.mia.lista{border-color:var(--ok);box-shadow:0 6px 22px rgba(30,142,90,.14)}
+.mia-h{display:flex;gap:12px;align-items:center;padding:14px 16px;background:#eaf3fb}
+.sec.mia.lista .mia-h{background:var(--okf)}
+.lapiz{width:38px;height:38px;border-radius:50%;background:var(--acento);color:#fff;display:grid;place-items:center;font-size:18px;flex:none}
+.sec.mia.lista .lapiz{background:var(--ok)}
+.mia-t{font-weight:800;color:var(--azul);font-size:16px}.mia-t span{font-weight:600;color:var(--acento);font-size:13px}
+.mia-s{font-size:13px;color:#3d4b5a;margin-top:2px}
+.rayita{display:inline-block;width:18px;height:3px;background:#e0a526;border-radius:2px;vertical-align:middle}
+.prog{font-size:13px;color:var(--aviso);background:#fff;border:1px solid #f1dca5;border-radius:20px;padding:5px 12px;white-space:nowrap}
+.sec.mia.lista .prog{color:var(--ok);border-color:#bfe3cf}
+.mia-h .pts{font-size:18px;font-weight:800;color:var(--azul);min-width:34px;text-align:right}
+.barra-p{height:4px;background:#d7e6f3}.barra-p i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.sec tr.cab td{background:#fbfcfd;color:var(--suave);font-size:11px}
+.sec tr.cal.falta td,.sec tr.esc-row.falta td{background:#fffbf0}
+.sec tr.cal td:first-child{font-weight:600}
+.ico{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:12px;font-weight:800;margin-right:8px;vertical-align:-3px}
+tr.falta .ico{background:#f6c95a;color:#5c3d00}tr.hecha .ico{background:var(--ok);color:#fff}
+.val{font-size:16px;color:var(--azul)}
+.opc{display:flex;gap:8px;align-items:center;justify-content:center;padding:4px 8px;border-radius:8px;cursor:pointer}
+.opc.on{background:#e4f0fa}.opc input{width:18px;height:18px}
+details.ajena{background:#fafbfc}details.ajena summary{display:flex;gap:10px;align-items:center;padding:11px 14px;cursor:pointer;list-style:none}
+details.ajena summary::-webkit-details-marker{display:none}details.ajena summary b{color:var(--suave)}
+details.ajena .ver{font-size:12px;color:var(--acento)}details.ajena[open] .ver{display:none}
+details.ajena .pts{font-weight:700;color:var(--suave)}
+.pasos{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.paso{flex:1;min-width:180px;display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600}
+.paso span{width:26px;height:26px;border-radius:50%;background:var(--acento);color:#fff;display:grid;place-items:center;flex:none}
+.paso.hecho{border-color:#bfe3cf;background:var(--okf)}.paso.hecho span{background:var(--ok)}
+.btn.pulso{animation:pul 1.6s infinite}@keyframes pul{50%{box-shadow:0 0 0 6px rgba(43,123,185,.25)}}
+@media (prefers-reduced-motion:reduce){.btn.pulso{animation:none}}
+.sec tr.esc-row td{padding:0 14px 10px;border-bottom:1px solid #f0f2f5}
+.sec tr:has(+ .esc-row) td{border-bottom:0;padding-bottom:4px}
+.escala{display:flex;gap:6px;flex-wrap:wrap}
+.btn.grande{font-size:16px;padding:14px 22px;border-radius:10px}
+.avance{border-left:5px solid var(--acento)}
+.alerta-sin{background:var(--avisof);border-color:#f1dca5}
+.grupo{margin-top:10px}.grupo-t{font-size:12px;font-weight:700;color:var(--suave);text-transform:uppercase;letter-spacing:.4px;padding:6px 2px}
+.grupo-t span{background:#eef1f4;border-radius:10px;padding:1px 7px;margin-left:4px}
+.pend{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--borde);border-radius:10px;margin-bottom:6px;cursor:pointer;background:#fff}
+.pend:hover{border-color:var(--acento);background:#f4f9fd}
+.pend .av{width:36px;height:36px;border-radius:50%;background:#e4f0fa;color:var(--azul2);display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+.pn{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc{font-size:12px;color:var(--suave)}
+.flecha{font-size:24px;color:var(--suave)}
+.cola{display:flex;gap:8px;align-items:center;font-size:13px;background:#eaf3fb;border-radius:20px;padding:3px 6px}
+.modal-c.jefe{width:min(720px,100%)}
+.instr{margin:0 0 12px;color:#3d4b5a;font-size:14px}
+.jitem{border:1px solid var(--borde);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.jitem.falta{background:#fffbf0;border-color:#f1dca5}
+.jt{font-weight:700;margin-bottom:10px;font-size:15px}
+.jitem.falta .ico{background:#f6c95a;color:#5c3d00}.jitem:not(.falta) .ico{background:var(--ok);color:#fff}
+.escala button:disabled{cursor:default;opacity:.7}
+.escala button{min-width:44px;height:44px;font-size:15px;border:1px solid var(--borde);background:#fff;border-radius:8px;cursor:pointer;font-weight:700;color:var(--texto);position:relative}
+.escala button:hover{border-color:var(--acento);background:#f4f9fd}
+.escala button.on{background:var(--acento);border-color:var(--acento);color:#fff}
+.escala button.prev:after{content:"";position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px;background:#e0a526}
+.leyenda{font-size:12px;color:var(--suave);display:flex;gap:6px;align-items:center}
+.leyenda i{display:inline-block;width:18px;height:3px;background:#e0a526;border-radius:2px}
+.an.sube{color:var(--ok)!important}.an.baja{color:var(--mal)!important}
+.totbar{position:sticky;bottom:0;background:#fff;border-top:2px solid var(--azul);padding:12px 20px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;z-index:2}
+.totbar .p{font-size:12px;color:var(--suave)}.totbar .p b{display:block;color:var(--texto);font-size:15px}
+.totbar .tot{font-size:30px;font-weight:800;color:var(--azul);font-variant-numeric:tabular-nums}
+.vivo{font-size:11px;color:var(--ok);display:flex;align-items:center;gap:5px}
+.vivo:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok);animation:lat 1.6s infinite}
+@keyframes lat{50%{opacity:.25}}
+.toast{position:fixed;right:18px;bottom:18px;z-index:99;display:flex;flex-direction:column;gap:8px}
+.toast div{background:var(--azul);color:#fff;padding:10px 16px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:380px}
+.toast div.err{background:var(--mal)}.toast div.okk{background:var(--ok)}
+.cargando{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--acento),transparent);background-size:200% 100%;animation:car 1s linear infinite;z-index:100}
+@keyframes car{to{background-position:-200% 0}}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px;max-height:200px;overflow:auto;border:1px solid var(--borde);border-radius:7px;padding:8px}
+.checks label{font-size:13px;display:flex;gap:6px;align-items:center}
+@media (max-width:700px){
+  main{padding:12px} header.top{height:auto;flex-wrap:wrap;padding:8px 12px} nav.menu{order:3;flex-basis:100%}
+  .sec td.mx,.sec td.an{width:46px;padding:7px 4px}.sec td.pt{width:86px;padding:7px 4px}.sec td.pt select{width:74px}
+  .totbar{padding:10px 12px;gap:10px}.totbar .tot{font-size:24px}
+  .ev-head{grid-template-columns:1fr 1fr}.sec-h{flex-wrap:wrap}.sec td{padding:7px 8px}
+  .modal-b{padding:14px 12px}#modal{padding:8px 4px}
+  #modal.full .modal-h{flex-wrap:wrap;gap:8px;padding:10px 12px}
+  #modal.full .modal-h>:first-child{flex:1 1 100% !important}
+  #modal.full .btn.volver{margin-left:auto;padding:6px 10px}
+  #modal.full .modal-b{padding:14px 10px}
+  #modal.full .modal-f{padding:10px 12px}
+  .jitem{padding:10px}.escala{gap:5px}.escala button{min-width:40px;height:42px}
+}
+#dlg{position:fixed;inset:0;background:rgba(15,28,45,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
+#modal.full{padding:0;background:var(--fondo);display:block}
+#modal.full .modal-c{width:100%;max-width:none;border-radius:0;min-height:100vh;box-shadow:none;background:var(--fondo);display:flex;flex-direction:column;--ancho:1100px}
+#modal.full .modal-c.jefe{--ancho:760px}
+#modal.full .modal-h{position:sticky;top:0;z-index:5;background:var(--azul);border:0;padding:12px max(16px,calc((100% - var(--ancho)) / 2));color:#fff}
+#modal.full .modal-h h3{color:#fff}#modal.full .modal-h h3 small,#modal.full .modal-h div[style*="suave"]{color:#b9cde0!important}
+#modal.full .modal-b{flex:1;width:100%;max-width:var(--ancho);margin:0 auto;padding:22px 16px}
+#modal.full .modal-f{position:sticky;bottom:0;z-index:4;border-radius:0;background:#fff;box-shadow:0 -4px 16px rgba(0,0,0,.06);padding:12px max(16px,calc((100% - var(--ancho)) / 2))}
+#modal.full .totbar{bottom:var(--pie,64px);padding:12px max(16px,calc((100% - var(--ancho)) / 2))}
+.btn.volver{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+.btn.volver:hover{background:rgba(255,255,255,.22)}
+#modal.full .cola{background:rgba(255,255,255,.14);color:#fff}
+#printFrame{position:fixed;width:0;height:0;border:0;visibility:hidden}
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<section id="login" class="hidden">
+  <form class="login-card" id="fLogin">
+    <h1>Evaluación del Personal</h1>
+    <p id="lgEmpresa">FUNDAMETZ S.A. · GCA-FOR-011</p>
+    <label class="campo">Usuario<input type="text" id="lgUsuario" autocomplete="username" required></label><br>
+    <label class="campo">Clave<input type="password" id="lgClave" autocomplete="current-password" required></label><br>
+    <button class="btn pri w100" id="lgBtn">Ingresar</button>
+    <p id="lgError" style="color:var(--mal);margin:12px 0 0"></p>
+  </form>
+</section>
+
+<!-- ================= APP ================= -->
+<section id="app" class="hidden">
+  <header class="top">
+    <div class="marca">EVALUACIÓN DEL PERSONAL<small id="hdEmpresa">FUNDAMETZ S.A.</small></div>
+    <nav class="menu" id="menu"></nav>
+    <div class="usuario"><b id="hdNombre"></b><span id="hdRol"></span>
+      <a onclick="modalClave(false)">Cambiar clave</a><a onclick="salir()">Salir</a></div>
+  </header>
+  <main id="vista"></main>
+</section>
+
+<div id="modal" class="hidden"></div>
+<div id="dlg" class="hidden"></div>
+<div class="toast" id="toasts"></div>
+<div class="cargando hidden" id="cargando"></div>
+<iframe id="printFrame" title="impresion"></iframe>
+
+<script>
+/* =====================================================================
+   CONFIGURACIÓN — los datos de Supabase se escriben en config.js
+   (Supabase > Project Settings > API)
+   ===================================================================== */
+const CONFIG = Object.assign({ SUPABASE_URL: 'https://TU-PROYECTO.supabase.co', SUPABASE_ANON_KEY: 'TU-ANON-KEY', REFRESCO_SEG: 15 }, window.EV_CONFIG || {});
+
+const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+const S = { token: null, cat: null, yo: null, vista: 'pendientes', cola: [], anio: new Date().getFullYear(),
+            evals: [], trabs: [], filtros: {}, timer: null, timerLista: null, ed: null };
+
+/* ---------- Textos del formato GCA-FOR-011 ---------- */
+const SEC = {
+  edu: { t: 'EDUCACIÓN', sub: 'escoger una sola opción', quien: 'RRHH', items: [
+    ['POSTGRADO', 'Estudios de postgrado, maestría, doctorado'],
+    ['PREGRADO', 'Estudios de pregrado (ponderar en base a nivel aprobado)'],
+    ['BACHILLERATO', 'Estudios bachillerato (ponderar en base a nivel aprobado)'],
+    ['BASICO', 'Estudios básicos (ponderar en base a nivel aprobado)']] },
+  form: { t: 'FORMACIÓN', sub: 'puntaje acumulativo', quien: 'RRHH', items: [
+    ['f1', 'Capacitación en funciones que desempeña'],
+    ['f2', 'Capacitación especial adicional (complementaria)'],
+    ['f3', 'Manejo de equipos de protección personal'],
+    ['f4', 'Manejo de sistemas de gestión']] },
+  hab: { t: 'HABILIDADES', sub: 'puntaje acumulativo', quien: 'JEFATURA', items: [
+    ['h1', 'Orden y limpieza en área de trabajo'],
+    ['h2', 'Manejo de equipos y/o competencias digitales'],
+    ['h3', 'Trabajo en equipo'],
+    ['h4', 'Cumplimiento de actividades a tiempo']] },
+  exp: { t: 'EXPERIENCIA', sub: 'escoger una sola opción', quien: 'RRHH', items: [
+    ['MAS5', 'Mayor a 5 años en funciones similares'],
+    ['DE2A5', 'Entre 2 a 5 años en funciones similares'],
+    ['MENOS2', 'Menor a 2 años'],
+    ['DIFERENTE', 'Experiencia laboral en actividades diferentes al cargo']] }
+};
+const NIVELES = { POSTGRADO: 'Postgrado / 4to nivel', PREGRADO: 'Pregrado / 3er nivel', BACHILLERATO: 'Bachillerato', BASICO: 'Educación básica' };
+const ROLES = { ADMIN: 'Administrador RRHH', RRHH: 'Recursos Humanos', JEFATURA: 'Jefatura' };
+const TIPOS = { ANUAL: 'Anual', PERIODO_PRUEBA: 'Periodo de prueba' };
+
+/* ---------- Utilidades ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n = v => (v === null || v === undefined || v === '' || isNaN(+v)) ? null : +v;
+const fmt = v => v === null || v === undefined ? '—' : (Math.round(+v * 100) / 100).toString();
+const fFecha = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '';
+const hoyISO = () => S.cat?.hoy || new Date().toISOString().slice(0, 10);
+const meses = m => { m = +m || 0; return `${Math.floor(m / 12)} años, ${m % 12} meses`; };
+const esRRHH = () => ['ADMIN', 'RRHH'].includes(S.yo?.rol);
+const esAdmin = () => S.yo?.rol === 'ADMIN';
+const param = k => S.cat?.parametros?.[k];
+const nombreArea = id => S.cat.areas.find(a => a.id === id)?.nombre || '';
+function toast(msg, tipo = '') {
+  const d = document.createElement('div'); d.className = tipo; d.textContent = msg;
+  $('toasts').appendChild(d); setTimeout(() => d.remove(), tipo === 'err' ? 6000 : 3500);
+}
+function store(k, v) { try { v === undefined ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) { } }
+function leer(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+
+async function rpc(fn, args = {}, silencioso = false) {
+  if (!silencioso) $('cargando').classList.remove('hidden');
+  try {
+    const { data, error } = await sb.rpc(fn, fn === 'ev_login' ? args : { p_token: S.token, ...args });
+    if (error) {
+      const m = error.message || 'Error';
+      if (m.includes('SESION_EXPIRADA')) { cerrarSesionLocal(); toast('Su sesión expiró. Ingrese nuevamente.', 'err'); throw new Error('sesion'); }
+      throw new Error(m.replace(/^SIN_PERMISO:?\s*/, 'Sin permiso: '));
+    }
+    return data;
+  } finally { if (!silencioso) $('cargando').classList.add('hidden'); }
+}
+async function intentar(f) { try { return await f(); } catch (e) { if (e.message !== 'sesion') toast(e.message, 'err'); } }
+
+/* ---------- Cálculo (igual al de la base de datos) ---------- */
+function calcular(perfil, rrhh, jefe) {
+  const pe = S.cat.plantilla[perfil]; const lim = (v, mx) => Math.max(0, Math.min(mx, n(v) ?? 0));
+  let edu = 0, form = 0, hab = 0, exp = 0;
+  const mxe = pe.edu[rrhh?.edu_opcion]; if (mxe != null) edu = lim(rrhh.edu_puntaje, mxe);
+  for (const [k, mx] of Object.entries(pe.form)) if (mx != null) form += lim(rrhh?.form?.[k], mx);
+  for (const [k, mx] of Object.entries(pe.hab)) if (mx != null) hab += lim(jefe?.hab?.[k], mx);
+  exp = pe.exp[rrhh?.exp_opcion] ?? 0;
+  const total = edu + form + hab + exp;
+  const um = +(perfil === 'ADMINISTRATIVO' ? param('umbral_administrativo') : param('umbral_operativo'));
+  return { edu, form, hab, exp, total, resultado: total < um ? 'OBLIGATORIA' : 'OPCIONAL', umbral: um };
+}
+function estadoEval(e) {
+  if (e.cerrada) return ['Cerrada', 'ok'];
+  if (e.rrhh_ok && e.jefe_ok) return ['Lista para cierre', 'az'];
+  if (!e.rrhh_ok && !e.jefe_ok) return ['Pend. RRHH y Jefatura', 'av'];
+  return [!e.rrhh_ok ? 'Pend. RRHH' : 'Pend. Jefatura', 'av'];
+}
+const chipRes = r => r === 'OBLIGATORIA' ? '<span class="chip mal">Cap. obligatoria</span>' : r === 'OPCIONAL' ? '<span class="chip ok">Cap. opcional</span>' : '<span class="chip gr">—</span>';
+
+/* =====================================================================
+   SESIÓN
+   ===================================================================== */
+$('fLogin').onsubmit = async ev => {
+  ev.preventDefault(); $('lgError').textContent = ''; $('lgBtn').disabled = true;
+  try {
+    const r = await rpc('ev_login', { p_usuario: $('lgUsuario').value, p_clave: $('lgClave').value });
+    if (!r.ok) { $('lgError').textContent = r.error; return; }
+    S.token = r.token; store('ev_token', r.token); $('lgClave').value = '';
+    await arrancar();
+  } catch (e) { $('lgError').textContent = e.message; } finally { $('lgBtn').disabled = false; }
+};
+async function arrancar() {
+  S.cat = await rpc('ev_catalogos'); S.yo = S.cat.yo;
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('hdNombre').textContent = S.yo.nombre; $('hdRol').textContent = ROLES[S.yo.rol];
+  $('hdEmpresa').textContent = param('empresa') || 'FUNDAMETZ S.A.';
+  armarMenu();
+  if (S.yo.debe_cambiar) modalClave(true);
+  ir(S.vista);
+}
+function cerrarSesionLocal() {
+  S.token = null; store('ev_token'); clearInterval(S.timer); clearInterval(S.timerLista); cerrarModal();
+  $('app').classList.add('hidden'); $('login').classList.remove('hidden');
+}
+async function salir() { try { await rpc('ev_logout', {}, true); } catch (e) { } cerrarSesionLocal(); }
+
+function modalClave(obligatorio) {
+  abrirModal(`<div class="modal-c sm"><div class="modal-h"><h3>${obligatorio ? 'Cree su clave personal' : 'Cambiar clave'}</h3>
+    ${obligatorio ? '' : '<button class="x" onclick="cerrarModal()">×</button>'}</div>
+    <div class="modal-b">${obligatorio ? '<div class="info">Por seguridad, cambie la clave temporal que le entregó Recursos Humanos. Su clave es personal y no debe compartirla.</div>' : ''}
+      <label class="campo">Clave actual<input type="password" id="clA"></label><br>
+      <label class="campo">Nueva clave (mín. 8 caracteres, letras y números)<input type="password" id="clN"></label><br>
+      <label class="campo">Repita la nueva clave<input type="password" id="clN2"></label></div>
+    <div class="modal-f"><button class="btn pri" onclick="guardarClave()">Guardar clave</button></div></div>`, obligatorio);
+}
+async function guardarClave() {
+  if ($('clN').value !== $('clN2').value) return toast('Las claves no coinciden', 'err');
+  await intentar(async () => {
+    await rpc('ev_cambiar_clave', { p_actual: $('clA').value, p_nueva: $('clN').value });
+    S.yo.debe_cambiar = false; cerrarModal(); toast('Clave actualizada', 'okk');
+  });
+}
+
+/* =====================================================================
+   NAVEGACIÓN
+   ===================================================================== */
+function armarMenu() {
+  const op = S.yo.rol === 'JEFATURA' ? [['pendientes', 'Por evaluar'], ['evaluaciones', 'Ya calificadas']]
+    : [['pendientes', 'Por evaluar'], ['inicio', 'Resumen'], ['evaluaciones', 'Todas las evaluaciones'], ['trabajadores', 'Trabajadores']];
+  if (esRRHH()) op.push(['reportes', 'Reportes']);
+  if (esRRHH()) op.push(['mant', 'Mantenimiento']);
+  $('menu').innerHTML = op.map(([k, t]) => `<button data-v="${k}" onclick="ir('${k}')">${t}</button>`).join('');
+}
+function ir(v) {
+  S.vista = v; clearInterval(S.timerLista);
+  document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('act', b.dataset.v === v));
+  ({ pendientes: vPendientes, inicio: vInicio, evaluaciones: vEvaluaciones, trabajadores: vTrabajadores, reportes: vReportes, mant: vMant }[v] || vInicio)();
+}
+function preguntar(msg, ok = 'Aceptar', soloAviso = false) {
+  return new Promise(res => {
+    const d = $('dlg');
+    d.innerHTML = `<div class="modal-c sm"><div class="modal-b" style="font-size:15px;line-height:1.5">${soloAviso ? msg : esc(msg)}</div>
+      <div class="modal-f">${soloAviso ? '' : '<button class="btn" id="dlgNo">Cancelar</button>'}<button class="btn pri" id="dlgSi">${esc(ok)}</button></div></div>`;
+    d.classList.remove('hidden');
+    const fin = v => { d.classList.add('hidden'); d.innerHTML = ''; res(v); };
+    $('dlgSi').onclick = () => fin(true); if ($('dlgNo')) $('dlgNo').onclick = () => fin(false);
+    $('dlgSi').focus();
+  });
+}
+function abrirModal(html, fijo = false) {
+  $('modal').innerHTML = html; $('modal').classList.remove('hidden');
+  $('modal').onclick = e => { if (!fijo && e.target.id === 'modal') cerrarModal(); };
+}
+function cerrarModal() { $('modal').classList.remove('full'); $('modal').classList.add('hidden'); $('modal').innerHTML = ''; clearInterval(S.timer); S.ed = null; }
+
+async function cargarEvals(anio = S.anio) { S.evals = await rpc('ev_listar_evaluaciones', { p_anio: anio }) || []; return S.evals; }
+async function cargarTrabs() { S.trabs = await rpc('ev_listar_trabajadores') || []; return S.trabs; }
+
+/* =====================================================================
+   INICIO
+   ===================================================================== */
+async function vInicio() {
+  await intentar(async () => {
+    const [ev, pend] = await Promise.all([cargarEvals(S.anio), rpc('ev_pendientes_prueba')]);
+    const mio = esRRHH() ? ev : ev;
+    const c = {
+      total: mio.length,
+      pRRHH: mio.filter(e => !e.cerrada && !e.rrhh_ok).length,
+      pJefe: mio.filter(e => !e.cerrada && !e.jefe_ok).length,
+      listas: mio.filter(e => !e.cerrada && e.rrhh_ok && e.jefe_ok).length,
+      cerradas: mio.filter(e => e.cerrada).length,
+      oblig: mio.filter(e => e.resultado === 'OBLIGATORIA').length
+    };
+    const mes = new Date().getMonth() + 1;
+    let h = `<h2 class="tit">Bienvenido, ${esc(S.yo.nombre)}</h2>`;
+    if (S.yo.rol === 'JEFATURA') h += `<div class="info">Usted califica la sección <b>HABILIDADES</b> de su personal. Educación, Formación y Experiencia las califica Recursos Humanos. En cada evaluación puede ver la calificación anterior del trabajador como guía.</div>`;
+    if (mes >= 10) h += `<div class="aviso">📅 <b>Temporada de evaluación anual</b> (último trimestre). ${esRRHH() ? 'Genere las evaluaciones del año desde la pestaña Evaluaciones.' : 'Revise sus evaluaciones pendientes.'}</div>`;
+    if (mes <= 3 && esRRHH()) h += `<div class="info">🔁 Primer trimestre: registre la <b>verificación de eficacia</b> de las capacitaciones del año anterior (Reportes → Seguimiento).</div>`;
+    h += `<div class="fila" style="margin-bottom:10px"><b>Año</b>${selAnio('S.anio=+this.value;vInicio()')}</div>
+      <div class="kpis">
+        ${kpi(c.total, 'Evaluaciones ' + S.anio)}
+        ${kpi(S.yo.rol === 'JEFATURA' ? c.pJefe : c.pRRHH, S.yo.rol === 'JEFATURA' ? 'Pendientes de calificar' : 'Pendientes RRHH', "irFiltro('" + (S.yo.rol === 'JEFATURA' ? 'pjefe' : 'prrhh') + "')")}
+        ${esRRHH() ? kpi(c.pJefe, 'Pendientes jefatura', "irFiltro('pjefe')") : ''}
+        ${kpi(c.listas, 'Listas para cierre', "irFiltro('listas')")}
+        ${kpi(c.cerradas, 'Cerradas', "irFiltro('cerradas')")}
+        ${kpi(c.oblig, 'Capacitación obligatoria', "irFiltro('oblig')")}
+      </div>`;
+    h += `<div class="card"><div class="fila"><b>Periodo de prueba (${param('dias_prueba') || 90} días)</b><span class="esp"></span><span class="chip ${pend.length ? 'av' : 'ok'}">${pend.length} por evaluar</span></div>`;
+    if (!pend.length) h += `<p class="vacio">No hay trabajadores nuevos pendientes de evaluación de periodo de prueba.</p>`;
+    else h += `<div class="tabla-wrap" style="margin-top:10px"><table class="t"><tr><th>Trabajador</th><th>Área</th><th>Cargo</th><th>Ingreso</th><th>Fin de prueba</th><th>Estado</th><th></th></tr>
+      ${pend.map(p => `<tr><td>${esc(p.nombres)}</td><td>${esc(p.area)}</td><td>${esc(p.cargo)}</td><td>${fFecha(p.fecha_ingreso)}</td><td>${fFecha(p.fin_prueba)}</td>
+      <td>${p.dias < 0 ? `<span class="chip mal">Vencido hace ${-p.dias} días</span>` : p.dias === 0 ? '<span class="chip av">Vence hoy</span>' : `<span class="chip av">En ${p.dias} días</span>`}</td>
+      <td>${esRRHH() ? `<button class="btn sm pri" onclick="crearEval('${p.id}','PERIODO_PRUEBA','${p.fin_prueba < hoyISO() ? hoyISO() : p.fin_prueba}')">Crear evaluación</button>` : ''}</td></tr>`).join('')}</table></div>`;
+    h += `</div>`;
+    $('vista').innerHTML = h;
+  });
+}
+const kpi = (num, l, clic) => `<div class="kpi ${clic ? 'clic' : ''}" ${clic ? `onclick="${clic}"` : ''}><div class="n">${num}</div><div class="l">${l}</div></div>`;
+function selAnio(onch) {
+  const a = new Date().getFullYear(); let o = '';
+  for (let y = a + 1; y >= 2025; y--) o += `<option ${y === S.anio ? 'selected' : ''}>${y}</option>`;
+  return `<select onchange="${onch}">${o}</select>`;
+}
+function irFiltro(f) { S.filtros.estado = f; ir('evaluaciones'); }
+
+/* =====================================================================
+   POR EVALUAR — lista de pendientes (nadie se queda sin evaluar)
+   ===================================================================== */
+const pendienteParaMi = e => !e.cerrada && (S.yo.rol === 'JEFATURA' ? !e.jefe_ok : !e.rrhh_ok);
+const faltaTexto = e => S.yo.rol === 'JEFATURA' ? 'Calificar Habilidades'
+  : 'Calificar Educación, Formación y Experiencia';
+async function vPendientes() {
+  await intentar(async () => {
+    const anio = new Date().getFullYear();
+    const pedidos = [rpc('ev_listar_evaluaciones', { p_anio: null }), rpc('ev_pendientes_prueba')];
+    if (esRRHH()) pedidos.push(cargarTrabs());
+    const [todas, prueba] = await Promise.all(pedidos);
+    S.evals = todas;
+    const mias = todas.filter(pendienteParaMi).sort((a, b) => a.anio - b.anio || (a.area || '').localeCompare(b.area || '') || a.nombres.localeCompare(b.nombres));
+    const esteAnio = todas.filter(e => e.anio === anio && (S.yo.rol === 'JEFATURA' || true));
+    const hechasMias = esteAnio.filter(e => S.yo.rol === 'JEFATURA' ? e.jefe_ok || e.cerrada : e.rrhh_ok || e.cerrada).length;
+    const listas = esRRHH() ? todas.filter(e => !e.cerrada && e.rrhh_ok && e.jefe_ok) : [];
+    const esperandoOtro = todas.filter(e => !e.cerrada && !pendienteParaMi(e) && !(e.rrhh_ok && e.jefe_ok));
+    let sinEval = [];
+    if (esRRHH()) {
+      const dp = +param('dias_prueba') || 90, conAnual = new Set(todas.filter(e => e.tipo === 'ANUAL' && e.anio === anio).map(e => e.trabajador_id));
+      const corte = new Date(anio, 11, 31).toISOString().slice(0, 10);
+      sinEval = S.trabs.filter(t => t.activo && !conAnual.has(t.id) && (!t.fecha_ingreso || (t.fin_prueba && t.fin_prueba <= corte)));
+    }
+    const total = esteAnio.length, pct = total ? Math.round(hechasMias / total * 100) : 0;
+    let h = `<h2 class="tit">Por evaluar</h2>`;
+    // Avance
+    h += `<div class="card avance"><div class="fila"><div style="flex:1;min-width:220px">
+        <div style="font-size:13px;color:var(--suave)">Su avance ${anio}</div>
+        <div style="font-size:22px;font-weight:800;color:var(--azul)">${hechasMias} de ${total} evaluaciones ${S.yo.rol === 'JEFATURA' ? 'calificadas por usted' : 'completadas por RRHH'}</div>
+        <div class="barra" style="height:12px;margin-top:8px"><i style="width:${pct}%;background:var(--ok)"></i></div></div>
+        ${mias.length ? `<button class="btn pri grande" onclick="empezarCola()">▶ ${hechasMias ? 'Continuar' : 'Empezar'} a evaluar (${mias.length} pendiente${mias.length > 1 ? 's' : ''})</button>`
+          : `<div class="chip ok" style="font-size:15px;padding:10px 16px">✓ No tiene evaluaciones pendientes</div>`}</div>
+        ${mias.length ? `<p style="margin:10px 0 0;color:var(--suave);font-size:13px">El sistema le abre una por una. Al enviar una, pasa automáticamente a la siguiente.
+          ${mias.some(e => e.anio < anio) ? ` <b style="color:var(--aviso)">Incluye ${mias.filter(e => e.anio < anio).length} pendiente(s) de años anteriores.</b>` : ''}</p>` : ''}</div>`;
+    // RRHH: trabajadores que todavía no tienen evaluación
+    if (esRRHH() && (sinEval.length || prueba.length)) {
+      h += `<div class="card alerta-sin"><b>⚠ Trabajadores sin evaluación creada</b><div class="fila" style="margin-top:10px">`;
+      if (sinEval.length) h += `<div style="flex:1;min-width:240px">${sinEval.length} trabajador${sinEval.length > 1 ? 'es' : ''} activo${sinEval.length > 1 ? 's' : ''} sin evaluación <b>anual ${anio}</b>.
+          <details style="margin-top:4px"><summary style="cursor:pointer;color:var(--acento);font-size:13px">Ver nombres</summary><div style="font-size:12px;color:var(--suave);margin-top:4px">${sinEval.map(t => esc(t.nombres)).join(' · ')}</div></details></div>
+          <button class="btn pri" onclick="crearAnualesPend(${anio})">Crear las ${sinEval.length} evaluaciones anuales</button>`;
+      if (prueba.length) h += `<div style="flex:1;min-width:240px;margin-top:8px">${prueba.length} trabajador${prueba.length > 1 ? 'es' : ''} con <b>periodo de prueba</b> por vencer o vencido.
+          <div style="font-size:12px;color:var(--suave)">${prueba.map(p => `${esc(p.nombres)} (${p.dias < 0 ? 'vencido' : 'vence ' + fFecha(p.fin_prueba)})`).join(' · ')}</div></div>
+          <button class="btn pri" onclick="crearPruebaPend()">Crear las ${prueba.length} de periodo de prueba</button>`;
+      h += `</div></div>`;
+    }
+    // Lista de pendientes agrupada por área
+    if (mias.length) {
+      const grupos = {};
+      mias.forEach(e => (grupos[(e.anio !== anio ? e.anio + ' · ' : '') + (e.area || 'SIN ÁREA')] ||= []).push(e));
+      h += `<div class="card"><b>Pendientes de su parte (${mias.length})</b>
+        <p style="margin:4px 0 10px;color:var(--suave);font-size:13px">${faltaTexto(mias[0])}. Toque un nombre para calificar.</p>
+        ${Object.entries(grupos).map(([g, L]) => `<div class="grupo"><div class="grupo-t">${esc(g)} <span>${L.length}</span></div>
+          ${L.map(e => `<div class="pend" onclick="empezarCola('${e.id}')">
+            <div class="av">${esc((e.nombres || '?').split(' ').slice(0, 2).map(x => x[0]).join(''))}</div>
+            <div style="flex:1;min-width:0"><div class="pn">${esc(e.nombres)}</div><div class="pc">${esc(e.cargo || '')} · ${TIPOS[e.tipo]} ${e.anio}</div></div>
+            ${(S.yo.rol === 'JEFATURA' ? Object.keys(e.jefe?.hab || {}).length : e.rrhh?.form && Object.keys(e.rrhh.form).length) ? '<span class="chip az">En borrador</span>' : '<span class="chip av">Sin calificar</span>'}
+            <span class="flecha">›</span></div>`).join('')}</div>`).join('')}</div>`;
+    }
+    if (listas.length) h += `<div class="card"><div class="fila"><div style="flex:1"><b>Listas para cerrar (${listas.length})</b>
+        <div style="font-size:13px;color:var(--suave)">RRHH y la jefatura ya calificaron. Al cerrarlas se pueden imprimir para firmas.</div></div>
+        <button class="btn ok" onclick="cerrarTodas()">Cerrar las ${listas.length}</button></div></div>`;
+    if (esperandoOtro.length && esRRHH()) h += `<div class="card"><b>Esperando a ${S.yo.rol === 'JEFATURA' ? 'Recursos Humanos' : 'las jefaturas'} (${esperandoOtro.length})</b>
+        <div style="font-size:13px;color:var(--suave);margin-top:4px">Usted ya hizo su parte en estas evaluaciones.</div>
+        ${esRRHH() ? resumenJefaturas(esperandoOtro) : ''}</div>`;
+    $('vista').innerHTML = h;
+  });
+}
+function resumenJefaturas(L) {
+  const c = {}; L.forEach(e => c[e.evaluador || 'Sin jefatura asignada'] = (c[e.evaluador || 'Sin jefatura asignada'] || 0) + 1);
+  return `<div class="tabla-wrap" style="margin-top:10px"><table class="t"><tr><th>Jefatura</th><th class="num">Pendientes</th></tr>
+    ${Object.entries(c).sort((a, b) => b[1] - a[1]).map(([j, n]) => `<tr><td>${esc(j)}</td><td class="num"><b>${n}</b></td></tr>`).join('')}</table></div>`;
+}
+function empezarCola(desde) {
+  const mias = S.evals.filter(pendienteParaMi).sort((a, b) => a.anio - b.anio || (a.area || '').localeCompare(b.area || '') || a.nombres.localeCompare(b.nombres));
+  S.cola = mias.map(e => e.id);
+  abrirEval(desde || S.cola[0]);
+}
+function barraCola(id) {
+  if (!S.cola.length) return '';
+  const i = S.cola.indexOf(id); if (i < 0) return '';
+  return `<div class="cola"><button class="btn sm" ${i ? '' : 'disabled'} onclick="irCola(${i - 1})">‹</button>
+    <span>Pendiente <b>${i + 1}</b> de ${S.cola.length}</span><button class="btn sm" ${i < S.cola.length - 1 ? '' : 'disabled'} onclick="irCola(${i + 1})">›</button></div>`;
+}
+async function irCola(i) {
+  if ((S.ed?.sucioR || S.ed?.sucioJ) && !await preguntar('Tiene cambios sin guardar. ¿Pasar a otra evaluación de todos modos?', 'Continuar')) return;
+  clearInterval(S.timer); abrirEval(S.cola[i]);
+}
+async function siguienteEnCola(hecha) {
+  const i = S.cola.indexOf(hecha);
+  S.cola = S.cola.filter(x => x !== hecha);
+  const sig = S.cola[Math.min(Math.max(i, 0), S.cola.length - 1)];
+  if (!sig) {
+    S.cola = []; cerrarModal();
+    await preguntar('<div style="text-align:center"><div style="font-size:42px">✓</div><b>¡Listo! Ya no tiene evaluaciones pendientes.</b></div>', 'Aceptar', true);
+    return ir('pendientes');
+  }
+  clearInterval(S.timer); await abrirEval(sig);
+  toast(`Guardado ✓ · Siguiente: ${S.ed?.ev?.nombres || ''} · quedan ${S.cola.length}`, 'okk');
+}
+async function crearAnualesPend(anio) {
+  await intentar(async () => {
+    const r = await rpc('ev_generar_anuales', { p_anio: anio, p_fecha: hoyISO() });
+    toast(`Se crearon ${r.creadas} evaluaciones anuales`, 'okk'); vPendientes();
+  });
+}
+async function crearPruebaPend() {
+  await intentar(async () => {
+    const P = await rpc('ev_pendientes_prueba');
+    for (const p of P) await rpc('ev_crear_evaluacion', { p_trabajador: p.id, p_tipo: 'PERIODO_PRUEBA', p_fecha: p.fin_prueba < hoyISO() ? hoyISO() : p.fin_prueba });
+    toast(`Se crearon ${P.length} evaluaciones de periodo de prueba`, 'okk'); vPendientes();
+  });
+}
+async function cerrarTodas() {
+  const L = S.evals.filter(e => !e.cerrada && e.rrhh_ok && e.jefe_ok);
+  if (!await preguntar(`Se cerrarán ${L.length} evaluaciones. Ya no se podrán modificar. ¿Continuar?`, 'Cerrar todas')) return;
+  await intentar(async () => { for (const e of L) await rpc('ev_cerrar_evaluacion', { p_id: e.id, p_cerrar: true }); toast(`${L.length} evaluaciones cerradas`, 'okk'); vPendientes(); });
+}
+
+/* =====================================================================
+   EVALUACIONES (lista)
+   ===================================================================== */
+async function vEvaluaciones() {
+  const F = S.filtros;
+  $('vista').innerHTML = `<h2 class="tit">Evaluaciones</h2>
+    <div class="card"><div class="fila">
+      <label class="campo">Año${selAnio('S.anio=+this.value;cargarYPintar()')}</label>
+      <label class="campo">Área<select id="fArea" onchange="pintarLista()"><option value="">Todas</option>${S.cat.areas.map(a => `<option value="${a.id}" ${F.area === a.id ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select></label>
+      <label class="campo">Tipo<select id="fTipo" onchange="pintarLista()"><option value="">Todos</option><option value="ANUAL">Anual</option><option value="PERIODO_PRUEBA">Periodo de prueba</option></select></label>
+      <label class="campo">Estado<select id="fEstado" onchange="pintarLista()">
+        <option value="">Todos</option><option value="prrhh">Pendiente RRHH</option><option value="pjefe">Pendiente Jefatura</option>
+        <option value="listas">Listas para cierre</option><option value="cerradas">Cerradas</option><option value="oblig">Cap. obligatoria</option></select></label>
+      <label class="campo" style="flex:1;min-width:200px">Buscar<input type="text" id="fBus" placeholder="Nombre o cédula" oninput="pintarLista()" value="${esc(F.bus || '')}"></label>
+    </div><div class="fila" style="margin-top:12px">
+      ${esRRHH() ? `<button class="btn pri" onclick="modalNuevaEval()">+ Nueva evaluación</button>
+      <button class="btn" onclick="modalGenerarAnuales()">Generar evaluaciones anuales</button>` : ''}
+      <span class="esp"></span>
+      <span class="vivo" title="La lista se actualiza sola">En vivo</span>
+      <button class="btn" onclick="exportarEvals()">Exportar Excel</button>
+      ${esRRHH() ? `<button class="btn" onclick="imprimirLista()">Imprimir formatos</button>` : ''}
+    </div></div>
+    <div id="lista"></div>`;
+  if (F.estado) $('fEstado').value = F.estado;
+  await cargarYPintar();
+  S.timerLista = setInterval(async () => { if (!S.ed) { try { await cargarEvals(); pintarLista(); } catch (e) { } } }, Math.max(20, CONFIG.REFRESCO_SEG * 2) * 1000);
+}
+async function cargarYPintar() { await intentar(async () => { await cargarEvals(); pintarLista(); }); }
+function filtradas() {
+  const area = $('fArea')?.value, tipo = $('fTipo')?.value, est = $('fEstado')?.value, bus = ($('fBus')?.value || '').toUpperCase().trim();
+  Object.assign(S.filtros, { area, estado: est, bus });
+  return S.evals.filter(e => (!area || e.area_id === area) && (!tipo || e.tipo === tipo)
+    && (!bus || (e.nombres || '').includes(bus) || (e.cedula || '').includes(bus))
+    && (!est || (est === 'prrhh' && !e.cerrada && !e.rrhh_ok) || (est === 'pjefe' && !e.cerrada && !e.jefe_ok)
+      || (est === 'listas' && !e.cerrada && e.rrhh_ok && e.jefe_ok) || (est === 'cerradas' && e.cerrada) || (est === 'oblig' && e.resultado === 'OBLIGATORIA')));
+}
+function pintarLista() {
+  const L = filtradas();
+  if (!L.length) { $('lista').innerHTML = `<div class="card vacio">No hay evaluaciones con estos filtros.</div>`; return; }
+  $('lista').innerHTML = `<p style="color:var(--suave);margin:0 0 8px">${L.length} evaluaciones</p><div class="tabla-wrap"><table class="t">
+    <tr><th>Trabajador</th><th>Área / Cargo</th><th>Tipo</th><th>Fecha</th><th>Evaluador</th><th class="num">Puntaje</th><th>Estado</th><th>Resultado</th></tr>
+    ${L.map(e => { const [et, ec] = estadoEval(e); return `<tr class="clic" onclick="abrirEval('${e.id}')">
+      <td><b>${esc(e.nombres)}</b><br><small style="color:var(--suave)">${esc(e.cedula)} · ${e.perfil === 'ADMINISTRATIVO' ? 'Administrativo' : 'Operativo'}</small></td>
+      <td>${esc(e.area)}<br><small style="color:var(--suave)">${esc(e.cargo)}</small></td>
+      <td>${TIPOS[e.tipo]}</td><td>${fFecha(e.fecha)}</td><td>${esc(e.evaluador || '')}</td>
+      <td class="num"><b>${fmt(e.total)}</b></td><td><span class="chip ${ec}">${et}</span></td><td>${chipRes(e.resultado)}</td></tr>`; }).join('')}
+  </table></div>`;
+}
+
+function modalNuevaEval() {
+  intentar(async () => {
+    if (!S.trabs.length) await cargarTrabs();
+    abrirModal(`<div class="modal-c sm"><div class="modal-h"><h3>Nueva evaluación</h3><button class="x" onclick="cerrarModal()">×</button></div>
+      <div class="modal-b"><label class="campo">Trabajador<input type="text" list="dlTrab" id="neTrab" placeholder="Escriba nombre o cédula"></label>
+      <datalist id="dlTrab">${S.trabs.filter(t => t.activo).map(t => `<option value="${esc(t.cedula)} - ${esc(t.nombres)}">`).join('')}</datalist><br>
+      <div class="grid2"><label class="campo">Tipo<select id="neTipo"><option value="ANUAL">Anual</option><option value="PERIODO_PRUEBA">Periodo de prueba</option></select></label>
+      <label class="campo">Fecha de evaluación<input type="date" id="neFecha" value="${hoyISO()}"></label></div></div>
+      <div class="modal-f"><button class="btn pri" onclick="crearEvalDesdeModal()">Crear</button></div></div>`);
+  });
+}
+function crearEvalDesdeModal() {
+  const ced = ($('neTrab').value || '').split(' - ')[0].trim();
+  const t = S.trabs.find(x => x.cedula === ced);
+  if (!t) return toast('Seleccione un trabajador de la lista', 'err');
+  crearEval(t.id, $('neTipo').value, $('neFecha').value);
+}
+async function crearEval(trab, tipo, fecha) {
+  await intentar(async () => {
+    const id = await rpc('ev_crear_evaluacion', { p_trabajador: trab, p_tipo: tipo, p_fecha: fecha });
+    cerrarModal(); S.anio = +fecha.slice(0, 4); toast('Evaluación creada', 'okk');
+    await cargarEvals(); if (S.vista === 'evaluaciones') pintarLista(); abrirEval(id);
+  });
+}
+function modalGenerarAnuales() {
+  const a = new Date().getFullYear();
+  abrirModal(`<div class="modal-c sm"><div class="modal-h"><h3>Generar evaluaciones anuales</h3><button class="x" onclick="cerrarModal()">×</button></div>
+    <div class="modal-b"><p>Se creará la evaluación anual para todos los trabajadores <b>activos</b> que ya superaron el periodo de prueba y aún no la tienen. Los datos de educación y experiencia se precargan desde la ficha del trabajador.</p>
+    <div class="grid2"><label class="campo">Año<input type="number" id="gaAnio" value="${a}"></label>
+    <label class="campo">Fecha de evaluación<input type="date" id="gaFecha" value="${a}-12-01"></label></div></div>
+    <div class="modal-f"><button class="btn pri" onclick="generarAnuales()">Generar</button></div></div>`);
+}
+async function generarAnuales() {
+  await intentar(async () => {
+    const anio = +$('gaAnio').value;
+    const r = await rpc('ev_generar_anuales', { p_anio: anio, p_fecha: $('gaFecha').value });
+    cerrarModal(); S.anio = anio; toast(`Se crearon ${r.creadas} evaluaciones`, 'okk'); ir('evaluaciones');
+  });
+}
+
+/* =====================================================================
+   EDITOR DE EVALUACIÓN (con calificación anterior y actualización en vivo)
+   ===================================================================== */
+async function abrirEval(id) {
+  await intentar(async () => {
+    const [ev, prev] = await Promise.all([rpc('ev_obtener_evaluacion', { p_id: id }), rpc('ev_evaluacion_anterior', { p_id: id })]);
+    const base = S.evals.find(e => e.id === id) || {};
+    S.ed = { ev: { ...base, ...ev }, prev, rrhh: JSON.parse(JSON.stringify(ev.rrhh || {})), jefe: JSON.parse(JSON.stringify(ev.jefe || {})),
+             perfil: ev.perfil, fecha: ev.fecha, sucioR: false, sucioJ: false, verAnt: true };
+    S.ed.rrhh.form = S.ed.rrhh.form || {}; S.ed.jefe.hab = S.ed.jefe.hab || {};
+    pintarEditor(); $('modal').scrollTop = 0;
+    clearInterval(S.timer);
+    S.timer = setInterval(refrescarEditor, CONFIG.REFRESCO_SEG * 1000);
+  });
+}
+const pRRHH = () => esRRHH() && !S.ed.ev.cerrada;
+const pJefe = () => S.yo.rol === 'JEFATURA' && !S.ed.ev.cerrada;   // Habilidades: solo la jefatura
+
+function opciones(mx, val, editable) {
+  if (!editable) return `<b>${val === null || val === undefined || val === '' ? '—' : fmt(val)}</b>`;
+  let o = `<option value="">—</option>`;
+  for (let i = 0; i <= mx; i++) o += `<option ${n(val) === i ? 'selected' : ''}>${i}</option>`;
+  if (n(val) !== null && !Number.isInteger(n(val))) o += `<option selected value="${val}">${fmt(val)}</option>`;
+  return o;
+}
+function celdaAnt(valAnt, valAct) {
+  if (!S.ed.verAnt) return '';
+  if (!S.ed.prev) return `<td class="an">—</td>`;
+  const a = n(valAnt), b = n(valAct);
+  const cls = a !== null && b !== null ? (b > a ? 'sube' : b < a ? 'baja' : '') : '';
+  return `<td class="an ${cls}">${a === null ? '—' : fmt(a)}</td>`;
+}
+function faltanDe(clave) {
+  const E = S.ed, pe = S.cat.plantilla[E.perfil][clave];
+  if (clave === 'edu') return pe[E.rrhh.edu_opcion] == null ? 1 : 0;
+  if (clave === 'exp') return pe[E.rrhh.exp_opcion] == null ? 1 : 0;
+  const obj = clave === 'form' ? E.rrhh.form : E.jefe.hab;
+  return Object.entries(pe).filter(([k, mx]) => mx != null && n(obj[k]) === null).length;
+}
+function totalDe(clave) {
+  const pe = S.cat.plantilla[S.ed.perfil][clave];
+  return clave === 'edu' || clave === 'exp' ? 1 : Object.values(pe).filter(v => v != null).length;
+}
+const editableSec = clave => clave === 'hab' ? pJefe() : pRRHH();
+function seccion(clave) {
+  const E = S.ed, def = SEC[clave], pe = S.cat.plantilla[E.perfil][clave];
+  const editable = editableSec(clave);
+  const hayMias = ['edu', 'form', 'hab', 'exp'].some(editableSec);
+  const P = E.prev, pp = P ? S.cat.plantilla[P.perfil][clave] : null;
+  const quien = def.quien === 'RRHH' ? 'Recursos Humanos' : 'Jefatura';
+  const ok = clave === 'hab' ? E.ev.jefe_ok : E.ev.rrhh_ok;
+  let filas = '';
+  for (const [k, txt] of def.items) {
+    const mx = pe[k], na = mx === null || mx === undefined;
+    let pt = '', act = null, ant = null;
+    if (clave === 'edu') {
+      act = E.rrhh.edu_opcion === k ? E.rrhh.edu_puntaje : 0;
+      ant = P ? (P.rrhh?.edu_opcion === k ? P.rrhh?.edu_puntaje : (pp[k] == null ? null : 0)) : null;
+      pt = na ? 'N/A' : editable
+        ? `<label class="opc ${E.rrhh.edu_opcion === k ? 'on' : ''}"><input type="radio" name="edu" ${E.rrhh.edu_opcion === k ? 'checked' : ''} onchange="setEdu('${k}')">
+           <select ${E.rrhh.edu_opcion === k ? '' : 'disabled'} onchange="S.ed.rrhh.edu_puntaje=n(this.value);sucio('R')">${opciones(mx, E.rrhh.edu_opcion === k ? E.rrhh.edu_puntaje : '', true)}</select></label>`
+        : `<b>${E.rrhh.edu_opcion === k ? fmt(E.rrhh.edu_puntaje) : '0'}</b>`;
+    } else if (clave === 'exp') {
+      act = E.rrhh.exp_opcion === k ? mx : 0;
+      ant = P ? (P.rrhh?.exp_opcion === k ? pp[k] : 0) : null;
+      pt = editable ? `<label class="opc ${E.rrhh.exp_opcion === k ? 'on' : ''}"><input type="radio" name="exp" ${E.rrhh.exp_opcion === k ? 'checked' : ''} onchange="S.ed.rrhh.exp_opcion='${k}';sucio('R');pintarEditor()"> <b>${E.rrhh.exp_opcion === k ? mx : 0}</b></label>`
+        : `<b>${E.rrhh.exp_opcion === k ? mx : 0}</b>`;
+    } else {
+      const obj = clave === 'form' ? E.rrhh.form : E.jefe.hab;
+      act = obj[k]; ant = P ? (clave === 'form' ? P.rrhh?.form?.[k] : P.jefe?.hab?.[k]) : null;
+      if (P && pp[k] == null) ant = null;
+      if (editable && !na) {
+        const falta = n(act) === null;
+        let bt = '';
+        for (let i = 0; i <= mx; i++) bt += `<button type="button" class="${n(act) === i ? 'on' : ''} ${n(ant) !== null && Math.round(n(ant)) === i ? 'prev' : ''}" onclick="setPt('${clave}','${k}',${i})" aria-label="${esc(txt)}: ${i}">${i}</button>`;
+        filas += `<tr class="cal ${falta ? 'falta' : 'hecha'}"><td><span class="ico">${falta ? '!' : '✓'}</span>${txt}</td><td class="mx">${mx}</td>
+          <td class="pt">${falta ? '<span class="chip av">Por calificar</span>' : `<b class="val">${fmt(act)}</b>`}</td>${celdaAnt(ant, act)}</tr>
+          <tr class="esc-row ${falta ? 'falta' : 'hecha'}"><td colspan="4"><div class="escala">${bt}</div></td></tr>`;
+        continue;
+      }
+      pt = na ? 'N/A' : opciones(mx, act, false);
+    }
+    filas += `<tr class="${na ? 'na' : ''}"><td>${txt}</td><td class="mx">${na ? 'N/A' : mx}</td><td class="pt">${pt}</td>${celdaAnt(na ? null : ant, na ? null : act)}</tr>`;
+  }
+  const tabla = `<table><tr class="cab"><td>ÍTEM</td><td class="mx">MÁX</td><td class="pt">PUNTAJE</td>${S.ed.verAnt ? `<td class="an">ANTERIOR</td>` : ''}</tr>${filas}</table>`;
+  if (editable) {
+    const f = faltanDe(clave), t = totalDe(clave), unaOpc = clave === 'edu' || clave === 'exp';
+    const maxTxt = clave === 'form' || clave === 'hab' ? '' : '';
+    return `<div class="sec mia ${f ? '' : 'lista'}" id="sec_${clave}">
+      <div class="mia-h"><div class="lapiz">✎</div><div style="flex:1"><div class="mia-t">${def.t} <span>· usted califica esta sección</span></div>
+        <div class="mia-s">${unaOpc ? 'Marque <b>una sola opción</b>.' : 'Toque un número en <b>cada ítem</b>: 0 = no cumple, el número más alto = cumple totalmente.'}
+        ${P && !unaOpc ? ' La <i class="rayita"></i> amarilla marca la nota del año anterior.' : ''}</div></div>
+        <div class="prog">${f ? `Faltan <b>${f}</b> de ${t}` : '✓ Completo'}</div><div class="pts" id="pt_${clave}"></div></div>
+      <div class="barra-p"><i style="width:${Math.round((t - f) / t * 100)}%"></i></div>${tabla}</div>`;
+  }
+  if (hayMias) {
+    return `<details class="sec ajena"><summary><b>${def.t}</b><span class="esp"></span>
+      <span class="chip ${ok ? 'ok' : 'gr'}">Califica ${quien}${ok ? ' · listo' : ' · pendiente'}</span><span class="pts" id="pt_${clave}"></span><span class="ver">Ver detalle</span></summary>${tabla}</details>`;
+  }
+  return `<div class="sec bloq"><div class="sec-h"><b>${def.t}</b><small style="color:var(--suave)">(${def.sub})</small>
+    <span class="esp"></span><span class="chip ${ok ? 'ok' : 'av'}">${quien}: ${ok ? 'completo' : 'pendiente'}</span>
+    <span class="pts" id="pt_${clave}"></span></div>${tabla}</div>`;
+}
+function ordenSecciones() {
+  const cl = ['edu', 'form', 'hab', 'exp'];
+  return [...cl.filter(editableSec), ...cl.filter(c => !editableSec(c))].map(seccion).join('');
+}
+function setEdu(k) {
+  const mx = S.cat.plantilla[S.ed.perfil].edu[k];
+  if (S.ed.rrhh.edu_opcion !== k) { S.ed.rrhh.edu_opcion = k; S.ed.rrhh.edu_puntaje = mx; }
+  sucio('R'); pintarEditor();
+}
+function setPt(clave, k, v) {
+  (clave === 'form' ? S.ed.rrhh.form : S.ed.jefe.hab)[k] = v;
+  sucio(clave === 'form' ? 'R' : 'J'); pintarEditor();
+}
+function sucio(q) { if (q === 'R') S.ed.sucioR = true; else S.ed.sucioJ = true; totales(); }
+
+function pintarEditorJefe() {
+  const E = S.ed, ev = E.ev, P = E.prev, ed = pJefe();
+  const pe = S.cat.plantilla[E.perfil].hab, items = SEC.hab.items.filter(([k]) => pe[k] != null);
+  const falta = items.filter(([k]) => n(E.jefe.hab[k]) === null).length;
+  const sub = items.reduce((a, [k]) => a + (n(E.jefe.hab[k]) ?? 0), 0);
+  const ph = P ? P.jefe?.hab || {} : null;
+  const filas = items.map(([k, txt]) => {
+    const v = n(E.jefe.hab[k]), a = ph ? n(ph[k]) : null;
+    let bt = '';
+    for (let i = 0; i <= pe[k]; i++) bt += `<button type="button" ${ed ? '' : 'disabled'} class="${v === i ? 'on' : ''} ${a !== null && Math.round(a) === i ? 'prev' : ''}" onclick="setPt('hab','${k}',${i})">${i}</button>`;
+    return `<div class="jitem ${v === null ? 'falta' : ''}"><div class="jt"><span class="ico">${v === null ? '!' : '✓'}</span>${txt}</div><div class="escala">${bt}</div></div>`;
+  }).join('');
+  const html = `<div class="modal-c jefe"><div class="modal-h"><div style="flex:1;min-width:0"><h3>${esc(ev.nombres)}</h3>
+      <div style="font-size:13px;color:var(--suave)">${esc(ev.cargo || '')} · ${esc(ev.area || '')}${ev.tipo === 'PERIODO_PRUEBA' ? ' · Periodo de prueba' : ''}</div></div>
+      ${barraCola(ev.id)}<button class="btn volver" onclick="cerrarEditor()">← Volver a la lista</button></div>
+    <div class="modal-b">
+      ${ev.cerrada ? '<div class="info">Esta evaluación ya está cerrada.</div>' : ev.jefe_ok ? '<div class="info">Usted ya envió esta calificación. Puede corregirla y volver a enviarla.</div>' : ''}
+      <p class="instr">Califique cada ítem: <b>0</b> = no cumple, el número más alto = cumple totalmente.${ph ? ' <i class="rayita"></i> = nota del año anterior.' : ''}</p>
+      ${filas}
+      ${ed || E.jefe.observaciones ? `<label class="campo" style="margin-top:14px">Observaciones (opcional)<textarea ${ed ? '' : 'disabled'} placeholder="Fortalezas, aspectos a mejorar…" oninput="S.ed.jefe.observaciones=this.value;S.ed.sucioJ=true">${esc(E.jefe.observaciones || '')}</textarea></label>` : ''}
+    </div>
+    <div class="modal-f" style="align-items:center">
+      <div style="margin-right:auto;font-size:14px">${falta ? `<span class="chip av" style="font-size:13px;padding:6px 12px">Faltan ${falta} de ${items.length}</span>` : `<span class="chip ok" style="font-size:13px;padding:6px 12px">✓ Todo calificado</span>`}
+        <span style="color:var(--suave);margin-left:8px">Puntaje: <b style="color:var(--azul)">${fmt(sub)}</b> / 25</span></div>
+      ${ed ? `<button class="btn" onclick="guardar('J',false)">Guardar y seguir después</button>
+      <button class="btn pri ${falta ? '' : 'pulso'}" id="btnEnvJ" onclick="guardar('J',true)">Enviar calificación</button>` : ''}
+    </div></div>`;
+  pantallaCompleta(html);
+}
+function pantallaCompleta(html) {
+  const y = $('modal').scrollTop;
+  abrirModal(html, true); $('modal').classList.add('full'); $('modal').scrollTop = y;
+  const pie = document.querySelector('#modal .modal-f');
+  if (pie) $('modal').style.setProperty('--pie', pie.offsetHeight + 'px');
+}
+function pintarEditor() {
+  if (S.yo.rol === 'JEFATURA') return pintarEditorJefe();
+  const E = S.ed, ev = E.ev, P = E.prev, [et, ec] = estadoEval(ev);
+  const sugMeses = (ev.meses_cargo || 0);
+  const html = `<div class="modal-c"><div class="modal-h"><h3>${esc(ev.nombres)} <small style="color:var(--suave);font-weight:400">· ${TIPOS[ev.tipo]} ${ev.anio}</small></h3>${barraCola(ev.id)}
+      <span class="chip ${ec}">${et}</span><button class="btn volver" onclick="cerrarEditor()">← Volver a la lista</button></div>
+    <div class="modal-b">
+      <div class="ev-head">
+        <div><span>Cédula</span>${esc(ev.cedula)}</div>
+        <div><span>Área</span>${esc(ev.area)}</div>
+        <div><span>Cargo</span>${esc(ev.cargo)}</div>
+        <div><span>Evaluador (jefatura)</span>${esc(ev.evaluador || '—')}</div>
+        <div><span>Fecha de evaluación</span>${pRRHH() ? `<input type="date" value="${E.fecha}" onchange="S.ed.fecha=this.value;S.ed.sucioR=true">` : fFecha(ev.fecha)}</div>
+        <div><span>Perfil</span>${pRRHH() ? `<select onchange="S.ed.perfil=this.value;S.ed.sucioR=true;pintarEditor()">
+            <option value="ADMINISTRATIVO" ${E.perfil === 'ADMINISTRATIVO' ? 'selected' : ''}>Administrativo</option>
+            <option value="OPERATIVO" ${E.perfil === 'OPERATIVO' ? 'selected' : ''}>Operativo</option></select>` : (E.perfil === 'ADMINISTRATIVO' ? 'Administrativo' : 'Operativo')}</div>
+        <div><span># años en el cargo</span>${meses(ev.meses_cargo)}</div>
+        <div><span># años en la empresa</span>${meses(ev.meses_empresa)}</div>
+      </div>
+      <div class="fila" style="margin-bottom:10px">
+        ${P ? `<div class="info" style="margin:0;flex:1">📋 <b>Calificación anterior:</b> ${TIPOS[P.tipo]} ${P.anio} (${fFecha(P.fecha)}) — <b>${fmt(P.total)}</b> puntos ${chipRes(P.resultado)}
+              <small> · Evaluador: ${esc(P.evaluador || '—')}</small></div>`
+            : `<div class="info" style="margin:0;flex:1">Este trabajador no tiene una evaluación anterior registrada.</div>`}
+        ${P ? `<button class="btn sm" onclick="S.ed.verAnt=!S.ed.verAnt;pintarEditor()">${E.verAnt ? 'Ocultar' : 'Mostrar'} columna anterior</button>` : ''}
+        <button class="btn sm" onclick="verHistorial('${ev.trabajador_id}','${esc(ev.nombres)}')">Historial</button>
+      </div>
+      ${pasos()}
+      ${ordenSecciones()}
+      ${pRRHH() || pJefe() ? '' : ''}
+      ${esRRHH() ? `<p style="font-size:12px;color:var(--suave);margin:-4px 0 12px">Sugerencia de experiencia: ${meses(sugMeses)} en el cargo. RRHH debe confirmar si tiene experiencia previa en cargos similares (ficha del trabajador).</p>` : ''}
+      <div class="grid2">
+        ${pRRHH() || E.rrhh.observaciones ? `<label class="campo">Observaciones de Recursos Humanos${pRRHH() ? ' (opcional)' : ''}<textarea ${pRRHH() ? '' : 'disabled'} oninput="S.ed.rrhh.observaciones=this.value;S.ed.sucioR=true">${esc(E.rrhh.observaciones || '')}</textarea></label>` : ''}
+        ${pJefe() || E.jefe.observaciones ? `<label class="campo">Observaciones de la Jefatura${pJefe() ? ' (opcional)' : ''}<textarea ${pJefe() ? '' : 'disabled'} placeholder="${pJefe() ? 'Ej.: fortalezas, aspectos a mejorar, capacitación sugerida' : ''}" oninput="S.ed.jefe.observaciones=this.value;S.ed.sucioJ=true">${esc(E.jefe.observaciones || '')}</textarea></label>` : ''}
+      </div>
+      ${ev.resultado === 'OBLIGATORIA' && ev.cerrada && esRRHH() ? `<div class="card" style="margin-top:12px"><b>Seguimiento de eficacia</b> (1er trimestre del año siguiente)
+        <div class="grid2" style="margin-top:8px">
+          <label class="campo">Capacitación realizada<input type="text" id="sgCap" value="${esc(ev.seguimiento?.capacitacion || '')}"></label>
+          <label class="campo">Fecha<input type="date" id="sgFecha" value="${esc(ev.seguimiento?.fecha || '')}"></label>
+          <label class="campo">¿Fue eficaz?<select id="sgEf"><option value="">—</option>${['SI', 'NO', 'PARCIAL'].map(x => `<option ${ev.seguimiento?.eficaz === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+          <label class="campo">Comentario<input type="text" id="sgCom" value="${esc(ev.seguimiento?.comentario || '')}"></label>
+        </div><button class="btn sm" style="margin-top:8px" onclick="guardarSeguimiento()">Guardar seguimiento</button></div>` : ''}
+    </div>
+    <div class="totbar">
+      <div class="p">Educación<b id="tEdu"></b></div><div class="p">Formación<b id="tForm"></b></div>
+      <div class="p">Habilidades<b id="tHab"></b></div><div class="p">Experiencia<b id="tExp"></b></div>
+      <div><div class="p">TOTAL</div><div class="tot" id="tTot"></div></div>
+      <div id="tRes"></div><div id="tAnt" class="p"></div>
+      <span class="esp"></span><div id="tFalta"></div><span class="vivo" id="tVivo">Tiempo real</span>
+    </div>
+    <div class="modal-f">
+      ${esAdmin() && !ev.cerrada ? `<button class="btn mal" onclick="eliminarEval()">Eliminar</button>` : ''}
+      ${esRRHH() ? `<button class="btn" onclick="imprimir([S.ed.ev])">Imprimir formato</button>` : ''}
+      <span class="esp"></span>
+      ${pRRHH() ? `<button class="btn" onclick="guardar('R',false)">Guardar borrador RRHH</button><button class="btn pri" id="btnEnvR" onclick="guardar('R',true)">Guardar y completar RRHH</button>` : ''}
+      ${pJefe() ? `<button class="btn" onclick="guardar('J',false)">Guardar borrador</button><button class="btn pri" id="btnEnvJ" onclick="guardar('J',true)">Enviar calificación de Habilidades</button>` : ''}
+      ${esRRHH() && !ev.cerrada && ev.rrhh_ok && ev.jefe_ok ? `<button class="btn ok" onclick="cerrarEval(true)">Cerrar evaluación</button>` : ''}
+      ${esAdmin() && ev.cerrada ? `<button class="btn" onclick="cerrarEval(false)">Reabrir</button>` : ''}
+    </div></div>`;
+  pantallaCompleta(html); totales();
+}
+function pasos() {
+  const ev = S.ed.ev; if (ev.cerrada) return '';
+  const mias = ['edu', 'form', 'hab', 'exp'].filter(editableSec); if (!mias.length) return '';
+  const f = mias.reduce((a, c) => a + faltanDe(c), 0);
+  const nombres = mias.map(c => SEC[c].t.charAt(0) + SEC[c].t.slice(1).toLowerCase()).join(', ');
+  const envio = S.yo.rol === 'JEFATURA' ? 'Enviar calificación de Habilidades' : 'Guardar y completar RRHH';
+  const p = [[`Califique ${nombres}`, f === 0], ['Escriba observaciones (opcional)', null], [`Pulse «${envio}»`, S.yo.rol === 'JEFATURA' ? ev.jefe_ok : ev.rrhh_ok]];
+  return `<div class="pasos">${p.map(([t, hecho], i) => `<div class="paso ${hecho ? 'hecho' : ''}"><span>${hecho ? '✓' : i + 1}</span>${t}</div>`).join('')}</div>`;
+}
+function totales() {
+  if (!$('tTot')) return;
+  const E = S.ed, c = calcular(E.perfil, E.rrhh, E.jefe);
+  const mias = ['edu', 'form', 'hab', 'exp'].filter(editableSec), f = mias.reduce((a, k) => a + faltanDe(k), 0);
+  if ($('tFalta')) $('tFalta').innerHTML = !mias.length ? '' : f ? `<span class="chip av" style="font-size:13px;padding:6px 12px">Faltan ${f} ítem${f > 1 ? 's' : ''} por calificar</span>`
+    : `<span class="chip ok" style="font-size:13px;padding:6px 12px">✓ Todo calificado: ya puede enviar</span>`;
+  ['btnEnvR', 'btnEnvJ'].forEach(id => { if ($(id)) $(id).classList.toggle('pulso', !!mias.length && f === 0); });
+  $('tEdu').textContent = fmt(c.edu) + ' / 25'; $('tForm').textContent = fmt(c.form) + ' / 25';
+  $('tHab').textContent = fmt(c.hab) + ' / 25'; $('tExp').textContent = fmt(c.exp) + ' / 25';
+  $('pt_edu').textContent = fmt(c.edu); $('pt_form').textContent = fmt(c.form); $('pt_hab').textContent = fmt(c.hab); $('pt_exp').textContent = fmt(c.exp);
+  $('tTot').textContent = fmt(c.total);
+  const completo = E.ev.rrhh_ok && E.ev.jefe_ok;
+  $('tRes').innerHTML = `${chipRes(c.resultado)}<div class="p" style="margin-top:3px">${completo ? '' : 'Provisional · '}Umbral: ${c.umbral}</div>`;
+  const todo = ['edu', 'form', 'hab', 'exp'].every(k => faltanDe(k) === 0);
+  if (E.prev && !todo) $('tAnt').innerHTML = `Anterior ${E.prev.anio}<b>${fmt(E.prev.total)}</b>`;
+  else if (E.prev) { const d = c.total - (+E.prev.total); $('tAnt').innerHTML = `Anterior ${E.prev.anio}<b>${fmt(E.prev.total)} <span style="color:${d > 0 ? 'var(--ok)' : d < 0 ? 'var(--mal)' : 'var(--suave)'}">(${d > 0 ? '▲ +' : d < 0 ? '▼ ' : ''}${fmt(d)})</span></b>`; }
+}
+async function refrescarEditor() {
+  if (!S.ed || !S.token) return;
+  try {
+    const ev = await rpc('ev_obtener_evaluacion', { p_id: S.ed.ev.id }, true);
+    if (!ev) return;
+    if (ev.actualizado === S.ed.ev.actualizado) return;
+    const quien = [];
+    // Se actualizan las secciones que este usuario no está editando
+    if (!S.ed.sucioR) { S.ed.rrhh = ev.rrhh || {}; S.ed.rrhh.form = S.ed.rrhh.form || {}; S.ed.perfil = ev.perfil; S.ed.fecha = ev.fecha; quien.push('RRHH'); }
+    if (!S.ed.sucioJ) { S.ed.jefe = ev.jefe || {}; S.ed.jefe.hab = S.ed.jefe.hab || {}; quien.push('Jefatura'); }
+    Object.assign(S.ed.ev, ev);
+    pintarEditor(); toast('La evaluación fue actualizada por otro usuario');
+  } catch (e) { }
+}
+async function cerrarEditor() {
+  if ((S.ed?.sucioR || S.ed?.sucioJ) && !await preguntar('Tiene cambios sin guardar. ¿Cerrar de todos modos?', 'Cerrar sin guardar')) return;
+  cerrarModal(); S.cola = []; if (S.vista === 'evaluaciones') cargarYPintar(); else if (S.vista === 'inicio') vInicio(); else if (S.vista === 'pendientes') vPendientes();
+}
+async function guardar(q, completar) {
+  await intentar(async () => {
+    const E = S.ed;
+    if (q === 'R') {
+      await rpc('ev_guardar_rrhh', { p_id: E.ev.id, p: { ...E.rrhh, perfil: E.perfil, fecha: E.fecha }, p_completar: completar });
+      E.sucioR = false;
+    } else {
+      await rpc('ev_guardar_jefatura', { p_id: E.ev.id, p: E.jefe, p_completar: completar });
+      E.sucioJ = false;
+    }
+    const ev = await rpc('ev_obtener_evaluacion', { p_id: E.ev.id });
+    Object.assign(E.ev, ev); await cargarEvals().catch(() => { });
+    if (completar && S.cola.length) return siguienteEnCola(E.ev.id);
+    toast(completar ? 'Sección completada' : 'Borrador guardado', 'okk'); pintarEditor();
+  });
+}
+async function cerrarEval(c) {
+  if (c && !await preguntar('Al cerrar la evaluación ya no se podrá modificar. ¿Continuar?', 'Cerrar evaluación')) return;
+  await intentar(async () => {
+    await rpc('ev_cerrar_evaluacion', { p_id: S.ed.ev.id, p_cerrar: c });
+    Object.assign(S.ed.ev, await rpc('ev_obtener_evaluacion', { p_id: S.ed.ev.id }));
+    await cargarEvals(); toast(c ? 'Evaluación cerrada' : 'Evaluación reabierta', 'okk'); pintarEditor();
+  });
+}
+async function eliminarEval() {
+  if (!await preguntar('¿Eliminar definitivamente esta evaluación?', 'Eliminar')) return;
+  await intentar(async () => { await rpc('ev_eliminar_evaluacion', { p_id: S.ed.ev.id }); S.ed.sucioR = S.ed.sucioJ = false; cerrarEditor(); toast('Eliminada', 'okk'); });
+}
+async function guardarSeguimiento() {
+  await intentar(async () => {
+    await rpc('ev_guardar_seguimiento', { p_id: S.ed.ev.id, p: { capacitacion: $('sgCap').value, fecha: $('sgFecha').value, eficaz: $('sgEf').value, comentario: $('sgCom').value } });
+    toast('Seguimiento guardado', 'okk');
+  });
+}
+async function verHistorial(tid, nombre) {
+  await intentar(async () => {
+    const h = await rpc('ev_historial_trabajador', { p_trabajador: tid });
+    const vuelta = S.ed ? S.ed.ev.id : null; clearInterval(S.timer);
+    abrirModal(`<div class="modal-c"><div class="modal-h"><h3>Historial · ${esc(nombre)}</h3><button class="x" onclick="${vuelta ? `abrirEval('${vuelta}')` : 'cerrarModal()'}">×</button></div>
+      <div class="modal-b"><div class="tabla-wrap"><table class="t"><tr><th>Año</th><th>Tipo</th><th>Fecha</th><th class="num">Educ.</th><th class="num">Form.</th><th class="num">Habil.</th><th class="num">Exper.</th><th class="num">Total</th><th>Resultado</th></tr>
+      ${h.map(e => `<tr><td>${e.anio}</td><td>${TIPOS[e.tipo]}</td><td>${fFecha(e.fecha)}</td><td class="num">${fmt(e.p_educacion)}</td><td class="num">${fmt(e.p_formacion)}</td><td class="num">${fmt(e.p_habilidades)}</td><td class="num">${fmt(e.p_experiencia)}</td><td class="num"><b>${fmt(e.total)}</b></td><td>${chipRes(e.resultado)}</td></tr>`).join('')}
+      </table></div></div></div>`);
+  });
+}
+
+/* =====================================================================
+   IMPRESIÓN — formato GCA-FOR-011
+   ===================================================================== */
+function formatoHTML(e) {
+  const pe = S.cat.plantilla, r = e.rrhh || {}, j = e.jefe || {}, adm = e.perfil === 'ADMINISTRATIVO';
+  const v = x => x === null || x === undefined ? 'N/A' : x;
+  const act = (sec, k) => {
+    const mx = pe[e.perfil][sec][k]; if (mx == null) return 'N/A';
+    if (sec === 'edu') return r.edu_opcion === k ? fmt(r.edu_puntaje) : 0;
+    if (sec === 'exp') return r.exp_opcion === k ? mx : 0;
+    const val = sec === 'form' ? r.form?.[k] : j.hab?.[k]; return val === null || val === undefined || val === '' ? '' : fmt(val);
+  };
+  const bloque = (sec) => `<tr class="sh"><td colspan="2"><b>${SEC[sec].t}</b> (${SEC[sec].sub})</td><td class="c"><b>25</b></td><td class="c"><b>25</b></td><td></td></tr>
+    ${SEC[sec].items.map(([k, t]) => `<tr><td class="ind"></td><td>${t}</td><td class="c">${v(pe.ADMINISTRATIVO[sec][k])}</td><td class="c">${v(pe.OPERATIVO[sec][k])}</td><td class="c">${act(sec, k)}</td></tr>`).join('')}
+    <tr><td colspan="5" class="sp"></td></tr>`;
+  const logo = param('logo_url');
+  const obs = [r.observaciones, j.observaciones].filter(Boolean).map(esc).join('<br>');
+  return `<div class="hoja">
+  <table class="b"><tr><td style="width:22%;text-align:center">${logo ? `<img src="${esc(logo)}" style="max-height:48px">` : `<b>${esc(param('empresa') || 'FUNDAMETZ')}</b>`}</td>
+    <td style="text-align:center;font-size:16px"><b>EVALUACIÓN DEL PERSONAL</b></td><td style="width:16%;font-size:9px;text-align:center">${TIPOS[e.tipo]}</td></tr></table>
+  <table class="d">
+    <tr><td class="l">Área</td><td>:</td><td class="v">${esc(e.area)}</td><td class="r">Fecha de evaluación :</td><td class="v2">${fFecha(e.fecha)}</td></tr>
+    <tr><td class="l">Cargo</td><td>:</td><td class="v">${esc(e.cargo)}</td><td></td><td></td></tr>
+    <tr><td class="l">Nombre</td><td>:</td><td class="v">${esc(e.nombres)}</td><td class="r"># años en el cargo :</td><td class="v2">${meses(e.meses_cargo)}</td></tr>
+    <tr><td class="l">Evaluador</td><td>:</td><td class="v">${esc(e.evaluador || '')}</td><td class="r"># años en la empresa :</td><td class="v2">${meses(e.meses_empresa)}</td></tr>
+  </table>
+  <table class="m">
+    <tr><th rowspan="2" colspan="2">ÁREAS DE EVALUACIÓN</th><th colspan="2">PERFIL DE PERSONAL</th><th rowspan="2">PUNTAJE ACTUAL</th></tr>
+    <tr><th>ADMINISTRATIVO ${adm ? '☑' : '☐'}</th><th>OPERATIVO ${adm ? '☐' : '☑'}</th></tr>
+    ${bloque('edu')}${bloque('form')}${bloque('hab')}${bloque('exp')}
+    <tr class="tt"><td colspan="2"><b>PUNTAJE TOTAL</b></td><td class="c"><b>100</b></td><td class="c"><b>100</b></td><td class="c"><b>${fmt(e.total)}</b></td></tr>
+  </table>
+  <table class="cr"><tr><th>CRITERIOS DE CAPACITACIÓN</th><th>Administrativo</th><th>Operativo</th></tr>
+    <tr><td>Capacitación Obligatoria</td><td class="c">&lt; ${param('umbral_administrativo')}</td><td class="c">&lt; ${param('umbral_operativo')}</td></tr>
+    <tr><td>Capacitación Opcional</td><td class="c">≥ ${param('umbral_administrativo')}</td><td class="c">≥ ${param('umbral_operativo')}</td></tr></table>
+  <p class="res">Resultado: <b>${e.resultado === 'OBLIGATORIA' ? 'CAPACITACIÓN OBLIGATORIA' : e.resultado === 'OPCIONAL' ? 'CAPACITACIÓN OPCIONAL' : 'EVALUACIÓN EN PROCESO'}</b></p>
+  <div class="cond"><b>Condiciones importantes:</b><br>La próxima evaluación se realizará en el último trimestre de cada año.<br>
+    Colaboradores nuevos serán evaluados luego de superado el periodo de prueba.<br>
+    La verificación de la eficacia de las acciones tomadas se efectuará en el primer trimestre del siguiente año.</div>
+  <table class="ob"><tr><th>Observaciones / Requerimientos adicionales</th></tr><tr><td style="height:46px;vertical-align:top">${obs}</td></tr></table>
+  <table class="fi"><tr><td style="width:55%">Declaro que estoy consciente de la importancia de mis actividades en el logro de los objetivos de la organización y de mi contribución a la eficacia de los Sistemas de Gestión de Calidad.</td>
+    <td style="vertical-align:bottom;text-align:center"><div style="border-top:1px solid #000;padding-top:3px"><b>Firma del colaborador</b></div></td></tr></table>
+  <table class="fi2"><tr><td>f.<div class="ln"></div><b>Jefatura Responsable</b><br><small>${esc(e.evaluador || '') || '&nbsp;'}</small></td><td>f.<div class="ln"></div><b>Jefe de Recursos Humanos</b><br><small>${esc(param('jefe_rrhh') || '') || '&nbsp;'}</small></td></tr></table>
+  <div class="pie">${esc(param('codigo_formato'))} &nbsp;&nbsp; Versión: ${esc(param('version_formato'))} &nbsp;&nbsp; Fecha: ${esc(param('fecha_formato'))}</div>
+  </div>`;
+}
+function imprimir(lista) {
+  if (!esRRHH()) return toast('Solo Recursos Humanos puede generar el formato para imprimir', 'err');
+  if (!lista.length) return toast('No hay evaluaciones para imprimir', 'err');
+  const css = `@page{size:A4;margin:8mm}body{font-family:Arial,sans-serif;font-size:9.5px;color:#000;margin:0}
+  .hoja{page-break-after:always;border:1px solid #000;padding:6px;page-break-inside:avoid}.hoja:last-child{page-break-after:auto}
+  table{border-collapse:collapse;width:100%;margin-bottom:6px}.b td{border:1px solid #000;padding:3px;height:30px}
+  .d td{padding:2px 3px}.d .l{font-weight:bold;width:70px;font-size:12px}.d .v{border:1px solid #000;width:45%}.d .r{text-align:right;font-weight:bold;font-size:11px}.d .v2{border:1px solid #000;text-align:center;width:130px;white-space:nowrap}
+  .m th,.m td{border:1px solid #000;padding:1px 4px}.m th{font-size:10px}.m .c,.cr .c{text-align:center;width:66px}.m th{font-size:8.5px}.m .ind{width:12px}.m .sh td{border-top:2px solid #000}.m .sp{height:6px;border-left:0;border-right:0}
+  .m .tt td{border:2px solid #000}.cr{width:70%;margin:8px auto}.cr th,.cr td{border:1px solid #000;padding:2px 5px}
+  .res{text-align:center;margin:4px 0}.cond{margin:4px 20px;font-size:9px}.ob{width:85%;margin:6px auto}.ob th,.ob td{border:1px solid #000;padding:3px}
+  .fi{width:85%;margin:6px auto;border:1px solid #000}.fi td{padding:4px;font-size:10px}.fi2{width:85%;margin:10px auto 2px}.fi2 td{width:50%;padding:0 10px;text-align:center}
+  .ln{border-bottom:1px solid #000;height:20px;margin-bottom:2px}.pie{font-size:9px;margin-top:6px}`;
+  const d = $('printFrame').contentDocument;
+  d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Evaluaciones</title><style>${css}</style></head><body>${lista.map(formatoHTML).join('')}</body></html>`); d.close();
+  setTimeout(() => $('printFrame').contentWindow.print(), 400);
+}
+function imprimirLista() { imprimir(filtradas()); }
+
+/* ---------- Excel ---------- */
+function exportarEvals() {
+  const L = $('lista') ? filtradas() : S.evals;
+  const filas = L.map(e => {
+    const r = e.rrhh || {}, j = e.jefe || {};
+    return {
+      'AÑO': e.anio, 'TIPO': TIPOS[e.tipo], 'CÉDULA': e.cedula, 'APELLIDOS Y NOMBRES': e.nombres, 'ÁREA': e.area, 'CARGO': e.cargo,
+      'PERFIL': e.perfil, 'EVALUADOR': e.evaluador, 'FECHA': e.fecha,
+      'EDUCACIÓN (opción)': r.edu_opcion || '', 'EDUCACIÓN': +e.p_educacion,
+      'F1 Capacitación funciones': n(r.form?.f1), 'F2 Capacitación adicional': n(r.form?.f2), 'F3 EPP': n(r.form?.f3), 'F4 Sistemas de gestión': n(r.form?.f4), 'FORMACIÓN': +e.p_formacion,
+      'H1 Orden y limpieza': n(j.hab?.h1), 'H2 Competencias digitales': n(j.hab?.h2), 'H3 Trabajo en equipo': n(j.hab?.h3), 'H4 Cumplimiento': n(j.hab?.h4), 'HABILIDADES': +e.p_habilidades,
+      'EXPERIENCIA (opción)': r.exp_opcion || '', 'EXPERIENCIA': +e.p_experiencia, 'TOTAL': +e.total,
+      'RESULTADO': e.resultado || 'EN PROCESO', 'ESTADO': estadoEval(e)[0], 'OBS. RRHH': r.observaciones || '', 'OBS. JEFATURA': j.observaciones || ''
+    };
+  });
+  const ws = XLSX.utils.json_to_sheet(filas), wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Evaluaciones');
+  XLSX.writeFile(wb, `Evaluaciones_${S.anio}.xlsx`);
+}
+
+/* =====================================================================
+   TRABAJADORES
+   ===================================================================== */
+async function vTrabajadores() {
+  $('vista').innerHTML = `<h2 class="tit">Trabajadores</h2><div class="card"><div class="fila">
+    <input type="text" id="tBus" placeholder="Buscar nombre, cédula, área o cargo" style="flex:1;min-width:220px" oninput="pintarTrabs()">
+    <select id="tEst" onchange="pintarTrabs()"><option value="1">Activos</option><option value="0">Cesantes</option><option value="">Todos</option></select>
+    ${esRRHH() ? `<button class="btn pri" onclick="editarTrab()">+ Nuevo trabajador</button>
+    <button class="btn" onclick="$('fileImp').click()">Importar Excel/CSV</button><input type="file" id="fileImp" accept=".xlsx,.xls,.csv" class="hidden" onchange="importar(this.files[0]);this.value=''">
+    <button class="btn" onclick="plantillaImport()">Descargar plantilla</button>` : ''}
+  </div></div><div id="tLista"></div>`;
+  await intentar(async () => { await cargarTrabs(); pintarTrabs(); });
+}
+function pintarTrabs() {
+  const b = ($('tBus').value || '').toUpperCase(), est = $('tEst').value;
+  const L = S.trabs.filter(t => (est === '' || String(t.activo ? 1 : 0) === est) && (!b || [t.nombres, t.cedula, t.area, t.cargo].join(' ').toUpperCase().includes(b)));
+  const hoy = hoyISO();
+  $('tLista').innerHTML = `<p style="color:var(--suave);margin:0 0 8px">${L.length} trabajadores</p><div class="tabla-wrap"><table class="t">
+    <tr><th>Cédula</th><th>Apellidos y nombres</th><th>Área</th><th>Cargo</th><th>Perfil</th><th>Jefatura</th><th>Ingreso</th><th>Prueba</th><th></th></tr>
+    ${L.map(t => `<tr class="${esRRHH() ? 'clic' : ''}" ${esRRHH() ? `onclick="editarTrab('${t.id}')"` : ''}>
+      <td>${esc(t.cedula)}</td><td><b>${esc(t.nombres)}</b></td><td>${esc(t.area || '')}</td><td>${esc(t.cargo || '')}</td>
+      <td>${t.perfil === 'ADMINISTRATIVO' ? 'Adm.' : 'Oper.'}</td><td>${esc(t.jefatura || '')}</td><td>${fFecha(t.fecha_ingreso)}</td>
+      <td>${t.fin_prueba && t.fin_prueba >= hoy ? `<span class="chip av">Hasta ${fFecha(t.fin_prueba)}</span>` : ''}</td>
+      <td><button class="btn sm" onclick="event.stopPropagation();verHistorial('${t.id}','${esc(t.nombres)}')">Historial</button></td></tr>`).join('')}
+  </table></div>`;
+}
+function cedulaValida(c) {
+  if (!/^\d{10}$/.test(c)) return false;
+  const p = +c.slice(0, 2); if (p < 1 || (p > 24 && p !== 30)) return false;
+  let s = 0; for (let i = 0; i < 9; i++) { let d = +c[i] * (i % 2 ? 1 : 2); if (d > 9) d -= 9; s += d; }
+  return (10 - s % 10) % 10 === +c[9];
+}
+function editarTrab(id) {
+  const t = S.trabs.find(x => x.id === id) || { activo: true, perfil: 'OPERATIVO', exp_similar_meses: 0 };
+  const jefes = (S.cat.jefaturas || []).filter(j => j.activo);
+  const opt = (arr, val, vac = true) => (vac ? '<option value="">—</option>' : '') + arr.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  abrirModal(`<div class="modal-c"><div class="modal-h"><h3>${id ? 'Editar' : 'Nuevo'} trabajador</h3><button class="x" onclick="cerrarModal()">×</button></div>
+    <div class="modal-b"><div class="grid2">
+      <label class="campo">Cédula<input type="text" id="tCed" value="${esc(t.cedula || '')}" maxlength="13"></label>
+      <label class="campo" style="grid-column:span 2">Apellidos y nombres<input type="text" id="tNom" value="${esc(t.nombres || '')}"></label>
+      <label class="campo">Género<select id="tGen">${opt([['M', 'Masculino'], ['F', 'Femenino']], t.genero)}</select></label>
+      <label class="campo">Área<select id="tArea">${opt(S.cat.areas.filter(a => a.activo || a.id === t.area_id).map(a => [a.id, a.nombre]), t.area_id)}</select></label>
+      <label class="campo">Cargo<select id="tCargo" onchange="const c=S.cat.cargos.find(x=>x.id===this.value);if(c)$('tPerf').value=c.perfil">${opt(S.cat.cargos.filter(c => c.activo || c.id === t.cargo_id).map(c => [c.id, c.nombre]), t.cargo_id)}</select></label>
+      <label class="campo">Perfil<select id="tPerf">${opt([['ADMINISTRATIVO', 'Administrativo'], ['OPERATIVO', 'Operativo']], t.perfil, false)}</select></label>
+      <label class="campo">Jefatura (califica Habilidades)<select id="tJefe">${opt(jefes.map(j => [j.id, j.nombre]), t.jefatura_id)}</select></label>
+      <label class="campo">Fecha de ingreso<input type="date" id="tIng" value="${t.fecha_ingreso || ''}"></label>
+      <label class="campo">Fecha de ingreso al cargo actual<input type="date" id="tIngC" value="${t.fecha_ingreso_cargo || ''}"></label>
+      <label class="campo">Nivel de educación<select id="tNiv">${opt(Object.entries(NIVELES), t.nivel_educacion)}</select></label>
+      <label class="campo">Título<input type="text" id="tTit" value="${esc(t.titulo || '')}"></label>
+      <label class="campo">Experiencia previa en cargos similares (meses)<input type="number" min="0" id="tExpM" value="${t.exp_similar_meses || 0}"></label>
+      <label class="campo">Experiencia en actividades diferentes<select id="tExpO">${opt([['false', 'No'], ['true', 'Sí']], String(!!t.exp_otra), false)}</select></label>
+      <label class="campo">Correo<input type="email" id="tCor" value="${esc(t.correo || '')}"></label>
+      <label class="campo">Estado<select id="tAct">${opt([['true', 'Activo'], ['false', 'Cesante']], String(t.activo !== false), false)}</select></label>
+      <label class="campo">Fecha de salida<input type="date" id="tSal" value="${t.fecha_salida || ''}"></label>
+    </div></div>
+    <div class="modal-f">${id ? `<button class="btn" onclick="crearEval('${id}','ANUAL',hoyISO())">Crear evaluación anual</button><button class="btn" onclick="crearEval('${id}','PERIODO_PRUEBA',hoyISO())">Crear eval. periodo de prueba</button>` : ''}
+      <span class="esp"></span><button class="btn pri" onclick="guardarTrab('${id || ''}')">Guardar</button></div></div>`);
+}
+async function guardarTrab(id) {
+  const ced = $('tCed').value.trim();
+  if (ced.length === 10 && !cedulaValida(ced) && !await preguntar('La cédula no pasa la validación del Registro Civil. ¿Guardar de todos modos?', 'Guardar')) return;
+  await intentar(async () => {
+    await rpc('ev_guardar_trabajador', { p: {
+      id, cedula: ced, nombres: $('tNom').value, genero: $('tGen').value, area_id: $('tArea').value, cargo_id: $('tCargo').value,
+      perfil: $('tPerf').value, jefatura_id: $('tJefe').value, fecha_ingreso: $('tIng').value, fecha_ingreso_cargo: $('tIngC').value,
+      nivel_educacion: $('tNiv').value, titulo: $('tTit').value, exp_similar_meses: $('tExpM').value, exp_otra: $('tExpO').value === 'true',
+      correo: $('tCor').value, activo: $('tAct').value === 'true', fecha_salida: $('tSal').value } });
+    cerrarModal(); toast('Trabajador guardado', 'okk'); await cargarTrabs(); pintarTrabs();
+  });
+}
+function plantillaImport() {
+  const ws = XLSX.utils.aoa_to_sheet([['CEDULA', 'APELLIDOS Y NOMBRES', 'GENERO', 'AREA', 'CARGO', 'PERFIL', 'JEFATURA', 'FECHA DE INGRESO', 'FECHA INGRESO CARGO', 'NIVEL EDUCACION', 'TITULO', 'EXP SIMILAR MESES', 'CORREO', 'ESTADO'],
+    ['0912345678', 'APELLIDO APELLIDO NOMBRE NOMBRE', 'M', 'REFINACION', 'OBRERO DE PLANTA', 'OPERATIVO', 'NOMBRE DE LA JEFATURA', '2026-01-15', '2026-01-15', 'BACHILLERATO', '', 0, '', 'ACTIVO']]);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Trabajadores'); XLSX.writeFile(wb, 'Plantilla_trabajadores.xlsx');
+}
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
+function aFecha(v) {
+  if (!v) return '';
+  if (v instanceof Date) return new Date(v.getTime() - v.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  if (typeof v === 'number') { const d = XLSX.SSF.parse_date_code(v); return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`; }
+  const s = String(v).trim(); let m;
+  if ((m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/))) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  return '';
+}
+function aNivel(v) {
+  const s = norm(v); if (!s) return '';
+  if (/POST|MAESTR|DOCTOR|CUARTO|4TO/.test(s)) return 'POSTGRADO';
+  if (/PREGRADO|TERCER|3ER|UNIVERS|INGEN|LICENC|TECNOL|SUPERIOR/.test(s)) return 'PREGRADO';
+  if (/BACH|SECUND/.test(s)) return 'BACHILLERATO';
+  if (/BASIC|PRIMAR|ESCOLAR/.test(s)) return 'BASICO';
+  return '';
+}
+async function importar(file) {
+  if (!file) return;
+  await intentar(async () => {
+    const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: true });
+    const pick = (r, ...ks) => { for (const k of Object.keys(r)) { const nk = norm(k).replace(/[^A-Z]/g, ''); if (ks.some(x => nk === x || nk.startsWith(x))) return r[k]; } return ''; };
+    const filas = rows.map(r => ({
+      cedula: String(pick(r, 'CEDULA', 'NDECEDULA', 'CI')).replace(/\D/g, '').padStart(10, '0'),
+      nombres: String(pick(r, 'APELLIDOSYNOMBRES', 'NOMBRES', 'NOMBRE')).trim(),
+      genero: norm(pick(r, 'GENERO', 'SEXO')).slice(0, 1),
+      area: String(pick(r, 'AREA')).trim(), cargo: String(pick(r, 'CARGO')).trim(),
+      perfil: /ADMIN/.test(norm(pick(r, 'PERFIL', 'STATUS', 'NIVEL'))) ? 'ADMINISTRATIVO' : 'OPERATIVO',
+      jefatura: String(pick(r, 'JEFATURA', 'EVALUADOR', 'JEFE')).split('/')[0].replace(/^ING\.?\s*/i, '').trim(),
+      fecha_ingreso: aFecha(pick(r, 'FECHADEINGRESO', 'FECHAINGRESO', 'INGRESO')),
+      fecha_ingreso_cargo: aFecha(pick(r, 'FECHAINGRESOCARGO', 'FECHADEINGRESOALCARGO')),
+      nivel_educacion: aNivel(pick(r, 'NIVELEDUCACION', 'ESTUDIOS', 'EDUCACION')),
+      titulo: String(pick(r, 'TITULO')).trim(), exp_similar_meses: n(pick(r, 'EXPSIMILARMESES', 'EXPERIENCIA')) || 0,
+      correo: String(pick(r, 'CORREO', 'EMAIL')).trim(),
+      activo: !/CESANTE|INACTIVO|SALIDA/.test(norm(pick(r, 'ESTADO', 'STATUS')))
+    })).filter(f => f.nombres && f.cedula !== '0000000000');
+    if (!filas.length) throw new Error('No se encontraron filas con CEDULA y APELLIDOS Y NOMBRES');
+    if (!await preguntar(`Se importarán ${filas.length} trabajadores (los existentes se actualizan por cédula). ¿Continuar?`, 'Importar')) return;
+    const r = await rpc('ev_importar_trabajadores', { p_filas: filas });
+    S.cat = await rpc('ev_catalogos');
+    toast(`Importación: ${r.nuevos} nuevos, ${r.actualizados} actualizados${r.errores.length ? ', ' + r.errores.length + ' con error' : ''}`, r.errores.length ? 'err' : 'okk');
+    if (r.errores.length) console.table(r.errores);
+    await cargarTrabs(); pintarTrabs();
+  });
+}
+
+/* =====================================================================
+   REPORTES
+   ===================================================================== */
+async function vReportes() {
+  await intentar(async () => {
+    const [ev, ant] = await Promise.all([cargarEvals(S.anio), rpc('ev_listar_evaluaciones', { p_anio: S.anio - 1 })]);
+    const porArea = {};
+    for (const e of ev) {
+      const a = porArea[e.area || 'SIN ÁREA'] ||= { n: 0, cer: 0, sum: 0, cnt: 0, ob: 0, op: 0 };
+      a.n++; if (e.cerrada) a.cer++; if (e.rrhh_ok && e.jefe_ok) { a.sum += +e.total; a.cnt++; }
+      if (e.resultado === 'OBLIGATORIA') a.ob++; if (e.resultado === 'OPCIONAL') a.op++;
+    }
+    const prevArea = {};
+    for (const e of ant) if (e.rrhh_ok && e.jefe_ok) { const a = prevArea[e.area] ||= { s: 0, c: 0 }; a.s += +e.total; a.c++; }
+    // Necesidades de capacitación: ítems con menos del 60% del máximo
+    const nec = ev.filter(e => e.rrhh_ok && e.jefe_ok).map(e => {
+      const pe = S.cat.plantilla[e.perfil], deb = [];
+      for (const [k, t] of SEC.form.items) if (pe.form[k] != null && (n(e.rrhh?.form?.[k]) ?? 0) < pe.form[k] * .6) deb.push(t);
+      for (const [k, t] of SEC.hab.items) if (pe.hab[k] != null && (n(e.jefe?.hab?.[k]) ?? 0) < pe.hab[k] * .6) deb.push(t);
+      return { e, deb };
+    }).filter(x => x.e.resultado === 'OBLIGATORIA' || x.deb.length);
+    const cont = {}; nec.forEach(x => x.deb.forEach(d => cont[d] = (cont[d] || 0) + 1));
+    const seg = ev.filter(e => e.resultado === 'OBLIGATORIA');
+    $('vista').innerHTML = `<h2 class="tit">Reportes</h2>
+      <div class="fila" style="margin-bottom:12px"><b>Año</b>${selAnio('S.anio=+this.value;vReportes()')}<span class="esp"></span><button class="btn" onclick="exportarEvals()">Exportar todo a Excel</button></div>
+      <div class="card"><b>Resultados por área</b> <small style="color:var(--suave)">(promedio de evaluaciones completas; comparación con ${S.anio - 1})</small>
+      <div class="tabla-wrap" style="margin-top:10px"><table class="t"><tr><th>Área</th><th class="num">Evaluaciones</th><th class="num">Cerradas</th><th>Promedio</th><th class="num">${S.anio - 1}</th><th class="num">Cap. obligatoria</th><th class="num">Cap. opcional</th></tr>
+      ${Object.entries(porArea).sort().map(([a, x]) => { const p = x.cnt ? x.sum / x.cnt : null, pa = prevArea[a] ? prevArea[a].s / prevArea[a].c : null;
+        return `<tr><td>${esc(a)}</td><td class="num">${x.n}</td><td class="num">${x.cer}</td><td><div class="fila" style="gap:6px;flex-wrap:nowrap"><div class="barra"><i style="width:${p || 0}%"></i></div><b>${p === null ? '—' : fmt(p)}</b></div></td>
+        <td class="num">${pa === null ? '—' : fmt(pa)} ${p !== null && pa !== null ? `<span style="color:${p >= pa ? 'var(--ok)' : 'var(--mal)'}">${p >= pa ? '▲' : '▼'}</span>` : ''}</td><td class="num">${x.ob}</td><td class="num">${x.op}</td></tr>`; }).join('') || '<tr><td colspan="7" class="vacio">Sin datos</td></tr>'}
+      </table></div></div>
+      <div class="card"><b>Temas de capacitación más necesarios</b> <small style="color:var(--suave)">(ítems con menos del 60% del puntaje máximo)</small>
+      <div class="tabla-wrap" style="margin-top:10px"><table class="t"><tr><th>Ítem</th><th class="num">Trabajadores</th></tr>
+      ${Object.entries(cont).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v}</td></tr>`).join('') || '<tr><td colspan="2" class="vacio">Sin necesidades detectadas</td></tr>'}</table></div></div>
+      <div class="card"><b>Plan de capacitación sugerido</b>
+      <div class="tabla-wrap" style="margin-top:10px"><table class="t"><tr><th>Trabajador</th><th>Área</th><th class="num">Total</th><th>Resultado</th><th>Ítems a reforzar</th></tr>
+      ${nec.map(x => `<tr class="clic" onclick="abrirEval('${x.e.id}')"><td>${esc(x.e.nombres)}</td><td>${esc(x.e.area)}</td><td class="num">${fmt(x.e.total)}</td><td>${chipRes(x.e.resultado)}</td><td style="font-size:12px">${x.deb.map(esc).join(' · ') || '—'}</td></tr>`).join('') || '<tr><td colspan="5" class="vacio">Sin registros</td></tr>'}</table></div></div>
+      <div class="card"><b>Seguimiento de eficacia</b> <small style="color:var(--suave)">(capacitación obligatoria · verificar en el 1er trimestre de ${S.anio + 1})</small>
+      <div class="tabla-wrap" style="margin-top:10px"><table class="t"><tr><th>Trabajador</th><th>Área</th><th>Capacitación</th><th>Fecha</th><th>¿Eficaz?</th></tr>
+      ${seg.map(e => `<tr class="clic" onclick="abrirEval('${e.id}')"><td>${esc(e.nombres)}</td><td>${esc(e.area)}</td><td>${esc(e.seguimiento?.capacitacion || '')}</td><td>${fFecha(e.seguimiento?.fecha)}</td>
+        <td>${e.seguimiento?.eficaz ? `<span class="chip ${e.seguimiento.eficaz === 'SI' ? 'ok' : e.seguimiento.eficaz === 'NO' ? 'mal' : 'av'}">${e.seguimiento.eficaz}</span>` : '<span class="chip gr">Pendiente</span>'}</td></tr>`).join('') || '<tr><td colspan="5" class="vacio">Sin trabajadores con capacitación obligatoria</td></tr>'}</table></div></div>`;
+  });
+}
+
+/* =====================================================================
+   MANTENIMIENTO
+   ===================================================================== */
+let tabMant = 'areas';
+async function vMant(tab) {
+  if (tab) tabMant = tab;
+  await intentar(async () => { S.cat = await rpc('ev_catalogos'); });
+  const tabs = [['areas', 'Áreas'], ['cargos', 'Cargos'], ...(esAdmin() ? [['usuarios', 'Jefaturas y usuarios'], ['param', 'Parámetros'], ['audit', 'Auditoría']] : [])];
+  $('vista').innerHTML = `<h2 class="tit">Mantenimiento</h2><div class="tabs">${tabs.map(([k, t]) => `<button class="${k === tabMant ? 'act' : ''}" onclick="vMant('${k}')">${t}</button>`).join('')}</div><div id="mCont"></div>`;
+  ({ areas: mAreas, cargos: mCargos, usuarios: mUsuarios, param: mParam, audit: mAudit }[tabMant])();
+}
+function mAreas() {
+  $('mCont').innerHTML = `<div class="fila" style="margin-bottom:10px"><button class="btn pri" onclick="editArea()">+ Nueva área</button></div><div class="tabla-wrap"><table class="t">
+    <tr><th>Área</th><th>Jefaturas asignadas</th><th>Estado</th></tr>
+    ${S.cat.areas.map(a => `<tr class="clic" onclick="editArea('${a.id}')"><td><b>${esc(a.nombre)}</b></td>
+      <td>${S.cat.jefaturas.filter(j => j.areas.includes(a.id)).map(j => esc(j.nombre)).join(', ') || '<span style="color:var(--suave)">—</span>'}</td>
+      <td>${a.activo ? '<span class="chip ok">Activa</span>' : '<span class="chip gr">Inactiva</span>'}</td></tr>`).join('')}</table></div>`;
+}
+function editArea(id) {
+  const a = S.cat.areas.find(x => x.id === id) || { activo: true };
+  abrirModal(`<div class="modal-c sm"><div class="modal-h"><h3>${id ? 'Editar' : 'Nueva'} área</h3><button class="x" onclick="cerrarModal()">×</button></div>
+    <div class="modal-b"><label class="campo">Nombre<input type="text" id="aNom" value="${esc(a.nombre || '')}"></label><br>
+    <label class="campo">Estado<select id="aAct"><option value="true">Activa</option><option value="false" ${a.activo ? '' : 'selected'}>Inactiva</option></select></label></div>
+    <div class="modal-f"><button class="btn pri" onclick="guardarMant('ev_guardar_area',{id:'${id || ''}',nombre:$('aNom').value,activo:$('aAct').value==='true'})">Guardar</button></div></div>`);
+}
+function mCargos() {
+  $('mCont').innerHTML = `<div class="fila" style="margin-bottom:10px"><button class="btn pri" onclick="editCargo()">+ Nuevo cargo</button></div><div class="tabla-wrap"><table class="t">
+    <tr><th>Cargo</th><th>Perfil por defecto</th><th>Estado</th></tr>
+    ${S.cat.cargos.map(c => `<tr class="clic" onclick="editCargo('${c.id}')"><td><b>${esc(c.nombre)}</b></td><td>${c.perfil === 'ADMINISTRATIVO' ? 'Administrativo' : 'Operativo'}</td>
+      <td>${c.activo ? '<span class="chip ok">Activo</span>' : '<span class="chip gr">Inactivo</span>'}</td></tr>`).join('')}</table></div>`;
+}
+function editCargo(id) {
+  const c = S.cat.cargos.find(x => x.id === id) || { activo: true, perfil: 'OPERATIVO' };
+  abrirModal(`<div class="modal-c sm"><div class="modal-h"><h3>${id ? 'Editar' : 'Nuevo'} cargo</h3><button class="x" onclick="cerrarModal()">×</button></div>
+    <div class="modal-b"><label class="campo">Nombre<input type="text" id="cNom" value="${esc(c.nombre || '')}"></label><br>
+    <label class="campo">Perfil<select id="cPer"><option value="OPERATIVO">Operativo</option><option value="ADMINISTRATIVO" ${c.perfil === 'ADMINISTRATIVO' ? 'selected' : ''}>Administrativo</option></select></label><br>
+    <label class="campo">Estado<select id="cAct"><option value="true">Activo</option><option value="false" ${c.activo ? '' : 'selected'}>Inactivo</option></select></label></div>
+    <div class="modal-f"><button class="btn pri" onclick="guardarMant('ev_guardar_cargo',{id:'${id || ''}',nombre:$('cNom').value,perfil:$('cPer').value,activo:$('cAct').value==='true'})">Guardar</button></div></div>`);
+}
+async function guardarMant(fn, p) {
+  await intentar(async () => { await rpc(fn, { p }); cerrarModal(); toast('Guardado', 'okk'); vMant(); });
+}
+function mUsuarios() {
+  const U = S.cat.usuarios || [];
+  $('mCont').innerHTML = `<div class="fila" style="margin-bottom:10px"><button class="btn pri" onclick="editUsuario()">+ Nuevo usuario</button>
+    <span style="color:var(--suave);font-size:12px">Cada jefatura tiene su propio usuario y clave. La clave temporal se cambia obligatoriamente en el primer ingreso.</span></div>
+    <div class="tabla-wrap"><table class="t"><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Áreas completas</th><th class="num">Personal a cargo</th><th>Último acceso</th><th>Estado</th></tr>
+    ${U.map(u => `<tr class="clic" onclick="editUsuario('${u.id}')"><td><b>${esc(u.nombre)}</b><br><small style="color:var(--suave)">${esc(u.cargo || '')}</small></td><td>${esc(u.usuario)}</td><td>${ROLES[u.rol]}</td>
+      <td style="font-size:12px">${u.areas.map(nombreArea).map(esc).join(', ') || '—'}</td><td class="num">${u.a_cargo}</td>
+      <td>${u.ultimo_acceso ? new Date(u.ultimo_acceso).toLocaleString('es-EC') : '<span class="chip av">Nunca</span>'}</td>
+      <td>${!u.activo ? '<span class="chip gr">Inactivo</span>' : u.bloqueado ? '<span class="chip mal">Bloqueado</span>' : u.debe_cambiar ? '<span class="chip av">Clave temporal</span>' : '<span class="chip ok">Activo</span>'}</td></tr>`).join('')}
+    </table></div>`;
+}
+function claveAleatoria() { const a = 'abcdefghjkmnpqrstuvwxyz', d = '23456789'; let s = 'Fz'; for (let i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)]; for (let i = 0; i < 4; i++) s += d[Math.floor(Math.random() * d.length)]; return s; }
+function editUsuario(id) {
+  const u = (S.cat.usuarios || []).find(x => x.id === id) || { activo: true, rol: 'JEFATURA', areas: [] };
+  abrirModal(`<div class="modal-c sm"><div class="modal-h"><h3>${id ? 'Editar' : 'Nuevo'} usuario</h3><button class="x" onclick="cerrarModal()">×</button></div>
+    <div class="modal-b"><div class="grid2">
+      <label class="campo">Nombre completo<input type="text" id="uNom" value="${esc(u.nombre || '')}"></label>
+      <label class="campo">Usuario<input type="text" id="uUsu" value="${esc(u.usuario || '')}" autocomplete="off"></label>
+      <label class="campo">Cargo<input type="text" id="uCar" value="${esc(u.cargo || '')}"></label>
+      <label class="campo">Correo<input type="email" id="uCor" value="${esc(u.correo || '')}"></label>
+      <label class="campo">Rol<select id="uRol">${Object.entries(ROLES).map(([k, t]) => `<option value="${k}" ${u.rol === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="campo">Estado<select id="uAct"><option value="true">Activo</option><option value="false" ${u.activo ? '' : 'selected'}>Inactivo</option></select></label>
+    </div><br>
+    <label class="campo">Áreas que evalúa completas (además del personal asignado en la ficha de cada trabajador)</label>
+    <div class="checks">${S.cat.areas.filter(a => a.activo).map(a => `<label><input type="checkbox" class="uArea" value="${a.id}" ${u.areas.includes(a.id) ? 'checked' : ''}>${esc(a.nombre)}</label>`).join('')}</div><br>
+    <label class="campo">${id ? 'Nueva clave temporal (dejar vacío para no cambiar)' : 'Clave temporal'}</label>
+    <div class="fila"><input type="text" id="uCla" style="flex:1" autocomplete="off"><button class="btn sm" onclick="$('uCla').value=claveAleatoria()">Generar</button></div>
+    ${u.bloqueado ? '<p class="aviso" style="margin-top:10px">Usuario bloqueado por intentos fallidos. Asigne una clave nueva para desbloquearlo.</p>' : ''}
+    </div>
+    <div class="modal-f"><button class="btn pri" onclick="guardarUsuario('${id || ''}')">Guardar</button></div></div>`);
+}
+async function guardarUsuario(id) {
+  const clave = $('uCla').value, usu = $('uUsu').value;
+  await intentar(async () => {
+    await rpc('ev_guardar_usuario', { p: { id, nombre: $('uNom').value, usuario: $('uUsu').value, cargo: $('uCar').value, correo: $('uCor').value,
+      rol: $('uRol').value, activo: $('uAct').value === 'true', clave, areas: [...document.querySelectorAll('.uArea:checked')].map(x => x.value) } });
+    cerrarModal();
+    if (clave) preguntar(`<b>Usuario:</b> ${esc(usu)}<br><b>Clave temporal:</b> <code style="font-size:16px">${esc(clave)}</code><br><br>Entréguela personalmente. Se pedirá cambiarla en el primer ingreso.`, 'Entendido', true);
+    toast('Usuario guardado', 'okk'); vMant();
+  });
+}
+function mParam() {
+  const P = S.cat.parametros, campo = (k, t, tipo = 'text') => `<label class="campo">${t}<input type="${tipo}" data-k="${k}" data-t="${tipo}" value="${esc(P[k] ?? '')}"></label>`;
+  $('mCont').innerHTML = `<div class="card"><div class="grid2">
+    ${campo('umbral_administrativo', 'Umbral administrativo (menor = cap. obligatoria)', 'number')}
+    ${campo('umbral_operativo', 'Umbral operativo (menor = cap. obligatoria)', 'number')}
+    ${campo('dias_prueba', 'Días del periodo de prueba', 'number')}
+    ${campo('dias_aviso', 'Días de anticipación para alertar', 'number')}
+    ${campo('horas_sesion', 'Duración de la sesión (horas)', 'number')}
+    ${campo('empresa', 'Empresa')}${campo('jefe_rrhh', 'Nombre del Jefe de RRHH (firma)')}
+    ${campo('logo_url', 'URL del logo para impresión')}
+    ${campo('codigo_formato', 'Código del formato')}${campo('version_formato', 'Versión')}${campo('fecha_formato', 'Fecha del formato')}
+  </div><br><button class="btn pri" onclick="guardarParam()">Guardar parámetros</button>
+  <p style="color:var(--suave);font-size:12px">Nota: el formato impreso dice "&gt; 76" y "&gt; 51" para capacitación opcional, lo que deja sin categoría a 75–76 y 50–51. El sistema usa: menor al umbral = obligatoria; igual o mayor = opcional.</p></div>`;
+}
+async function guardarParam() {
+  const p = {}; document.querySelectorAll('#mCont [data-k]').forEach(i => p[i.dataset.k] = i.dataset.t === 'number' ? +i.value : i.value);
+  await intentar(async () => { await rpc('ev_guardar_parametros', { p }); toast('Parámetros guardados', 'okk'); vMant(); });
+}
+async function mAudit() {
+  await intentar(async () => {
+    const A = await rpc('ev_auditoria_listar');
+    $('mCont').innerHTML = `<div class="tabla-wrap" style="max-height:70vh"><table class="t"><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr>
+      ${A.map(a => `<tr><td style="white-space:nowrap">${new Date(a.fecha).toLocaleString('es-EC')}</td><td>${esc(a.usuario)}</td><td>${esc(a.accion)}</td><td style="font-size:11px;color:var(--suave)">${esc(a.detalle ? JSON.stringify(a.detalle).slice(0, 160) : '')}</td></tr>`).join('')}</table></div>`;
+  });
+}
+
+/* =====================================================================
+   INICIO DE LA APLICACIÓN
+   ===================================================================== */
+(async () => {
+  if (CONFIG.SUPABASE_URL.includes('TU-PROYECTO')) {
+    $('login').classList.remove('hidden');
+    $('lgError').textContent = 'Configure SUPABASE_URL y SUPABASE_ANON_KEY en el archivo config.js.';
+    return;
+  }
+  S.token = leer('ev_token');
+  if (S.token) { try { await arrancar(); return; } catch (e) { S.token = null; store('ev_token'); } }
+  $('login').classList.remove('hidden');
+})();
+</script>
+</body>
+</html>
